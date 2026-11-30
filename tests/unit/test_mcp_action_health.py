@@ -95,7 +95,7 @@ def test_repo_script_is_read_only():
     allowed_report_or_display = (
         "perfmon.exe",  # Reliability Monitor display only
         "New-Item -ItemType Directory -Path $dir -Force",  # report output directory
-        "Set-Content -Path $Path -Value $sb.ToString() -Encoding UTF8",  # report file
+        "Set-Content -LiteralPath $Path -Value $sb.ToString() -Encoding UTF8",  # report file
     )
     found = []
     for line in text.splitlines():
@@ -359,3 +359,90 @@ def test_cleanup_script_removes_only_exact_run_artifacts():
     assert names == {f"{RUN_ID}.json", f"{RUN_ID}.html"}
     with pytest.raises(ValueError):
         health.build_cleanup_script(RUN_ID + "\nRemove-Item C:\\ -Recurse")
+
+
+# --- Spec 053 (bug the-health-check-ran-but-failed): remote artifact fetch --
+
+
+def test_fetch_text_bound_covers_both_artifacts_base64():
+    per_artifact = 4 * ((health.FETCH_TRANSPORT_CAP_BYTES + 2) // 3)
+    assert health.FETCH_TEXT_BOUND >= 2 * per_artifact
+    assert health.FETCH_TIMEOUT_S == 60
+
+
+def test_fetch_script_is_fixed_read_only_and_bounded():
+    script = health.build_health_fetch_script(RUN_ID)
+    assert isinstance(script, str)
+    assert health.HOST_REPORT_DIR in script
+    assert str(health.FETCH_TRANSPORT_CAP_BYTES) in script
+    assert "ReadAllBytes" in script
+    assert "Test-Path" in script
+    assert "ToBase64String" in script
+    assert "MCP_ACTION_JSON:" in script
+    assert f"{RUN_ID}.json" in script
+    assert f"{RUN_ID}.html" in script
+    assert "missing" in script and "too-large" in script
+    # strictly read-only: fetch carries data back, it never mutates
+    for pattern in FORBIDDEN_SCRIPT:
+        assert not re.search(pattern, script), pattern
+    assert "WriteAll" not in script and "Copy-Item" not in script
+    # fixed template: the run id is the only delta, no model interpolation
+    other = health.build_health_fetch_script(RUN_ID_2)
+    assert RUN_ID in script and RUN_ID_2 not in script
+    assert script.replace(RUN_ID, "<RUN_ID>") == other.replace(RUN_ID_2, "<RUN_ID>")
+    assert "{{" not in script and "}}" not in script
+    assert "$args" not in script
+    with pytest.raises(ValueError):
+        health.build_health_fetch_script(RUN_ID + "\nRemove-Item C:\\ -Recurse")
+
+
+def test_byte_validators_enforce_the_same_rules_as_the_mount_read():
+    payload = _valid_payload()
+    good_json = json.dumps(payload).encode("utf-8")
+
+    assert health.decode_health_json(good_json) == payload
+    assert health.decode_health_json(b"\xef\xbb\xbf" + good_json) == payload
+    assert health.validate_health_html(_valid_html()) == _valid_html()
+
+    with pytest.raises(ValueError):
+        health.decode_health_json(b"")
+    with pytest.raises(ValueError):
+        health.decode_health_json(b"[]")  # not an object
+    with pytest.raises(ValueError):
+        health.decode_health_json(b'{"checks": []}\x00')  # NUL never crosses
+    with pytest.raises(ValueError):
+        health.decode_health_json(b"{broken")  # malformed JSON
+    with pytest.raises(ValueError):
+        health.decode_health_json(good_json + b"x" * health.MAX_JSON_BYTES)
+    with pytest.raises(ValueError):
+        health.validate_health_html(b"")
+    with pytest.raises(ValueError):
+        health.validate_health_html(b"not html at all")
+    with pytest.raises(ValueError):
+        health.validate_health_html(
+            b"<html><body><script>alert(1)</script></body></html>"
+        )
+    with pytest.raises(ValueError):
+        health.validate_health_html(b"\xff\xfe<html>")
+    with pytest.raises(ValueError):
+        health.validate_health_html(_valid_html() + b"x" * health.MAX_HTML_BYTES)
+
+
+def test_byte_readers_and_path_readers_agree(tmp_path):
+    _write_pair(tmp_path)
+    assert health.read_health_json_bytes(RUN_ID, tmp_path) == (
+        tmp_path / f"{RUN_ID}.json"
+    ).read_bytes()
+    assert health.read_health_html_bytes(RUN_ID, tmp_path) == (
+        tmp_path / f"{RUN_ID}.html"
+    ).read_bytes()
+    assert health.read_health_json(RUN_ID, tmp_path) == json.loads(
+        (tmp_path / f"{RUN_ID}.json").read_text(encoding="utf-8")
+    )
+    assert health.read_health_html(RUN_ID, tmp_path) == (
+        tmp_path / f"{RUN_ID}.html"
+    ).read_bytes()
+    with pytest.raises((ValueError, OSError)):
+        health.read_health_json_bytes(RUN_ID + "x", tmp_path)
+    with pytest.raises((ValueError, OSError)):
+        health.read_health_html_bytes("missing", tmp_path)

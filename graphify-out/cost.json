@@ -120,8 +120,38 @@
       "input_tokens": 0,
       "output_tokens": 0,
       "files": 4
+    },
+    {
+      "date": "2026-11-29T01:45:12.396259+00:00",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "files": 15
+    },
+    {
+      "date": "2026-11-30T04:41:59.993269+00:00",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "files": 13
+    },
+    {
+      "date": "2026-11-30T06:25:40.864698+00:00",
+      "input_tokens": 30000,
+      "output_tokens": 9500,
+      "files": 9
+    },
+    {
+      "date": "2026-11-30T06:57:20.264531+00:00",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "files": 7
+    },
+    {
+      "date": "2026-11-30T07:55:15.598123+00:00",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "files": 1
     }
   ],
-  "total_input_tokens": 337800,
-  "total_output_tokens": 144800
+  "total_input_tokens": 367800,
+  "total_output_tokens": 154300
 }

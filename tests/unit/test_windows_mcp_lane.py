@@ -150,6 +150,29 @@ class TestEnvelopesAndBounding:
         bounded, truncated = bound_text("short")
         assert not truncated and bounded == "short"
 
+    def test_explicit_bound_only_the_internal_fetch_raises_it(self):
+        # spec 053 health artifact fetch: the default chat-relay bound stays
+        # TEXT_BOUND; a deliberate larger bound is honored verbatim
+        bounded, truncated = bound_text("x" * (TEXT_BOUND + 500), TEXT_BOUND + 1000)
+        assert not truncated and len(bounded) == TEXT_BOUND + 500
+        bounded, truncated = bound_text("x" * 5000, 4000)
+        assert truncated and bounded == "x" * 4000
+
+    def test_current_bridge_url_defaults_to_local_and_tracks_the_context(self):
+        # spec 053: no bridge bound = the host's own local transport
+        from agentic_rag_mcp.windows_mcp.client import (
+            bridge_reset,
+            bridge_target,
+            current_bridge_url,
+        )
+        assert current_bridge_url() is None
+        token = bridge_target("http://10.161.92.34:18800/sse")
+        try:
+            assert current_bridge_url() == "http://10.161.92.34:18800/sse"
+        finally:
+            bridge_reset(token)
+        assert current_bridge_url() is None
+
     def test_refusal_classification(self):
         assert classify_refusal("The request was declined by the user")
         assert classify_refusal("not approved")

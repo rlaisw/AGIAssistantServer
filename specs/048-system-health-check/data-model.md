@@ -31,7 +31,7 @@ No host call, script run, display, or screenshot occurs during draft. A newer dr
 | `reliability` | Recent failure summary, records, and daily failure/informational buckets; unavailable data is explicit, not empty-as-pass |
 | `events` | Bounded System/Application error context; unavailable data is explicit |
 | `inventory` | Owner-approved computer/user/hardware/password-expiry fields for the report; summary extraction may include only bounded values |
-| `report` | Report publication outcome, complete `html`, host file path (`%LOCALAPPDATA%\Temp\selfcheck.html`, visible reference when written), and temporary URL (internal fallback) |
+| `report` | Report publication outcome, complete `html`, host file path (`%LOCALAPPDATA%\Temp\selfcheck.html`, presented once as a clickable link whose href is the temporary URL — plain text when not published; 2026-11-30), and temporary URL |
 
 The action result includes the complete HTML report for verbatim chat output and the host file path; the audit remains summary-only and must never contain the HTML, URL, or token.
 

@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils"
 import { parseDeckLink } from "@/lib/deck-url"
 import { infographicDisplayLabel, infographicHref, isInfographicLink } from "@/lib/infographic-link"
+import { mcpActionHref } from "@/lib/mcp-action-url"
 
 export function Markdown({
   children,
@@ -71,7 +72,8 @@ export function Markdown({
             }
             return (
               <a
-                href={href}
+                // same /mcp-action/ loopback rewrite for report links
+                href={typeof href === "string" ? mcpActionHref(href) : href}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-medium underline underline-offset-4 hover:text-primary"
@@ -109,7 +111,10 @@ export function Markdown({
           img: ({ src, alt }) => (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={src}
+              // bug verification-screenshot-does-not-display: 28080 is
+              // host-only, so loopback screenshot srcs break in remote
+              // browsers — rebuild /mcp-action/ URLs same-origin
+              src={typeof src === "string" ? mcpActionHref(src) : src}
               alt={alt ?? ""}
               loading="lazy"
               className="max-w-full rounded-lg border"

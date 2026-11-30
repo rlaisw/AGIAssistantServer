@@ -36,6 +36,33 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <fixed-s
 - The wrapper emits only a small marked status object, under 4,000 characters, containing run ID, exit code, and file existence. No large JSON/HTML/path/desktop text is sent through the Windows-MCP text result.
 - Host artifacts are read by the sidecar at `/mnt/c/ProgramData/agentic-rag/health/reports/...`. Production deploy mounts `/mnt/c` read-only; standalone compose must document/add the mount for local runs.
 
+## Remote-client runs (spec 053; amendment 2026-11-30, bug `the-health-check-ran-but-failed`)
+
+The wrapper executes ON the session's target machine, so a remote-client run writes its
+artifacts on that client — they never reach the host's `/mnt/c` mount. The read-back
+difference is bounded and re-validated; nothing else changes:
+
+- **Staging**: the pinned script must also be staged at the same fixed path
+  `C:\ProgramData\agentic-rag\health\health-check.ps1` on each registered remote client
+  (operator step, DEPLOY.md client registration). The wrapper re-verifies the SHA-256
+  on the target before running — a missing/modified script fails closed exactly as
+  locally.
+- **Artifact fetch**: after the wrapper's marked status object, the sidecar issues one
+  fixed read-only fetch script (`build_health_fetch_script`) through the SAME client
+  bridge: `Test-Path`/`ReadAllBytes` only, both artifacts base64 inside one marked JSON
+  envelope, each bounded by `FETCH_TRANSPORT_CAP_BYTES` (1 MiB) BEFORE encoding. The
+  internal text bound for this one call is raised above the 4,000-character chat-relay
+  rule (`FETCH_TEXT_BOUND`) — internal data, never chat-relayed, and the fetch is
+  refused (never truncated-then-used) if the transport reports truncation.
+- **Validation unchanged**: transported bytes go through the same JSON/HTML rules as
+  mount reads (5 MiB caps, NUL/BOM/UTF-8 rules, active-HTML block, recomputed
+  counts/score). Fetch failure, missing artifacts, transport caps, or malformed data
+  are honest errors — no partial trust, no retry, never a silent host fallback.
+- **Timeout**: fetch is bounded at 60 s; the 180 s action budget already covers queue,
+  execution, publication, display, and capture.
+- **Audit**: unchanged — the run outcome, statuses, and timings are audited; run IDs,
+  paths, tokens, JSON/HTML, and desktop text never are.
+
 ## Artifact validation
 
 - JSON exists, is non-empty, valid UTF-8, parses to an object, and contains required health/reliability/inventory sections within size/depth/array/string caps.

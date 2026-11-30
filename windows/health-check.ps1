@@ -19,13 +19,14 @@
     - Health checks: disk space/health (incl. SMART), memory, CPU, services,
       domain secure channel, gateway/DC reachability, firewall, BitLocker, TPM,
       Secure Boot, pending reboot, Windows Update, driver errors, event-log
-      errors and unexpected shutdowns (default window: 14 days / -EventHours 336).
+      errors and unexpected shutdowns (default window: 31 days / -EventHours 744).
     - Reliability Monitor: the most recent Win32_ReliabilityRecords (app hangs,
       crashes, Windows failures), each correlated with Critical/Error/Warning
       events from the Application + System logs within +/- CorrelationSeconds
       (default 60s). Includes a daily TIMELINE: per-day failure/informational
       buckets in JSON (reliability.timeline) and an SVG time-line graph in the
-      HTML report, similar to perfmon /rel.
+      HTML report, similar to perfmon /rel. The timeline spans one month
+      (31 day buckets by default; -TimelineDays 0 follows -EventHours).
       Messages are whitespace-normalized and truncated to -MessageMaxChars so
       the JSON stays compact and machine-parseable.
   Completely READ-ONLY - no changes are made to the system.
@@ -33,8 +34,11 @@
   (timeline day buckets use 'yyyy-MM-dd').
   Prints exactly ONE single-line JSON object to stdout (agent-friendly contract):
     { status, host, generatedAt, durationMs, overall, score, counts,
-      inventory, checks, reliability, remediation, reportFile, ... }
-  Optionally writes a human-readable HTML report with -ReportPath.
+      inventory, checks, reliability, remediation, reportFile, reportError, ... }
+  ALWAYS writes a human-readable HTML report (default:
+  %LOCALAPPDATA%\Temp\selfcheck.html; override with -ReportPath <path>, skip with
+  -NoReport). Its absolute path is returned in the JSON as reportFile (a write
+  failure is reported in reportError, and in the trailing "report=" message text).
   By default also opens the Reliability Monitor GUI (perfmon /rel = Control
   Panel > Security and Maintenance > Reliability Monitor); suppress with
   -NoReliabilityMonitor for headless/agent runs.
@@ -42,16 +46,25 @@
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-AdvancedDesktopSelfCheck.ps1
-  powershell -NoProfile -ExecutionPolicy Bypass -Command ".\Invoke-AdvancedDesktopSelfCheck.ps1 -ReportPath `$env:LOCALAPPDATA\Temp\selfcheck.html"
+  powershell -NoProfile -ExecutionPolicy Bypass -Command ".\Invoke-AdvancedDesktopSelfCheck.ps1 -ReportPath `$env:LOCALAPPDATA\Temp\selfcheck.html"    # custom report location
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-AdvancedDesktopSelfCheck.ps1 -ReportPath D:\Reports\selfcheck.html    # explicit .html path
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-AdvancedDesktopSelfCheck.ps1 -NoReport    # JSON only, no HTML file
   powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-AdvancedDesktopSelfCheck.ps1 -ReliabilityCount 50 -CorrelationSeconds 180
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-AdvancedDesktopSelfCheck.ps1 -EventHours 168    # 7-day window / 7-day timeline
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-AdvancedDesktopSelfCheck.ps1 -EventHours 168    # 7-day window for logs + timeline
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-AdvancedDesktopSelfCheck.ps1 -TimelineDays 31   # force a 31-day timeline
   powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-AdvancedDesktopSelfCheck.ps1 -NoReliabilityMonitor    # no GUI popup
   powershell -NoProfile -ExecutionPolicy Bypass -File .\Invoke-AdvancedDesktopSelfCheck.ps1 -PreferredDnsSuffix ""    # auto-detect via default route
 #>
 [CmdletBinding()]
 param(
+    # HTML report destination. The report is ALWAYS written: pass a .html path to
+    # choose it, leave it empty for the default (%LOCALAPPDATA%\Temp\selfcheck.html,
+    # falling back to %TEMP%, then the current folder). Use -NoReport to skip it.
     [string]$ReportPath,
-    [ValidateRange(1, 8760)][int]$EventHours = 336,   # 336 h = 14 days
+    [ValidateRange(1, 8760)][int]$EventHours = 744,   # 744 h = 31 days (event-log checks only)
+    # Length of the analysis window for the whole report, including the Reliability
+    # time-line in day buckets. 0 = follow -EventHours (default 744 h = 31 days).
+    [ValidateRange(0, 120)][int]$TimelineDays = 0,
     # ipconfig "Connection-specific DNS Suffix" of the corporate NIC; the
     # primary IP is taken from the matching adapter. Pass '' for pure auto mode.
     [string]$PreferredDnsSuffix = 'tvb-oa.tvb.org.hk',
@@ -69,10 +82,16 @@ param(
     # agent runs. A [switch] is used deliberately: with powershell.exe -File,
     # arguments are literal strings, so value-taking [bool] params like
     # -ShowReliabilityMonitor:$false fail argument conversion.
-    [switch]$NoReliabilityMonitor
+    [switch]$NoReliabilityMonitor,
+    # Skip writing the HTML report (JSON on stdout only). [switch] for the same
+    # reason as -NoReliabilityMonitor: powershell.exe -File passes literal strings.
+    [switch]$NoReport
 )
 
 $ErrorActionPreference = 'Stop'
+# -TimelineDays 0 = follow -EventHours, so by default the whole report (event-log
+# checks + Reliability time-line) covers one month: 744 h -> 31 daily buckets.
+if ($TimelineDays -le 0) { $TimelineDays = [Math]::Max(1, [int][Math]::Ceiling($EventHours / 24)) }
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $script:Checks = New-Object System.Collections.ArrayList
 
@@ -277,6 +296,7 @@ function Write-HtmlReport {
     [void]$sb.AppendLine('details{margin:4px 0}summary{cursor:pointer;font-size:12px;color:#0b5394}')
     [void]$sb.AppendLine('</style></head><body>')
     [void]$sb.AppendLine('<h1>Desktop Self-Check: ' + (Enc $out.host) + ' - ' + (Enc $out.generatedAt) + '</h1>')
+    [void]$sb.AppendLine('<p style="font-size:12px;color:#555">Analysis window: last ' + $TimelineDays + ' day(s) (-EventHours ' + $EventHours + 'h | Reliability time-line buckets: ' + $TimelineDays + ')</p>')
     $c = $out.counts
     [void]$sb.AppendLine('<p class="badge" style="color:' + $colorMap[$out.overall.ToUpper()] + '">Overall: ' + (Enc $out.overall) + ' - score ' + $out.score + '/100</p>')
     [void]$sb.AppendLine('<p>pass ' + $c.pass + ' | warn ' + $c.warn + ' | fail ' + $c.fail + ' | info ' + $c.info + ' | skip ' + $c.skip + '</p>')
@@ -299,7 +319,7 @@ function Write-HtmlReport {
     if ($out.reliability -and $out.reliability.available) {
         $rs = $out.reliability.summary
         [void]$sb.AppendLine('<h2>Reliability Monitor - recent failures</h2>')
-        [void]$sb.AppendLine('<p>' + $out.reliability.recordCount + ' record(s); last 24h: ' + $rs.failuresLast24h + '; last 7d: ' + $rs.failuresLast7d + '; top products: ' + (Enc ($rs.topProducts -join '; ')) + '</p>')
+        [void]$sb.AppendLine('<p>' + $out.reliability.recordCount + ' detailed record(s) (latest ' + $ReliabilityCount + ' capped); last 24h: ' + $rs.failuresLast24h + '; last 7d: ' + $rs.failuresLast7d + '; last ' + $rs.windowDays + 'd: ' + $rs.failuresInWindow + '; top products: ' + (Enc ($rs.topProducts -join '; ')) + '</p>')
         $tl = @($out.reliability.timeline)
         if ($tl.Count) {
             $w = 940; $h = 250; $ml = 40; $mr = 10; $mt = 26; $mb = 40
@@ -310,14 +330,17 @@ function Write-HtmlReport {
             $max = 4
             foreach ($b in $tl) { $t = $b.failures + $b.informational; if ($t -gt $max) { $max = $t } }
             $step = 1; if ($max -gt 8) { $step = [int][Math]::Ceiling($max / 4) }
+            # date labels get thinned out once there are more than ~16 columns
+            # (a full 31-day month would otherwise overlap)
+            $lblStep = 1; if ($n -gt 16) { $lblStep = [int][Math]::Ceiling($n / 16) }
             [void]$sb.AppendLine('<h2>Reliability time-line - last ' + $n + ' day(s)</h2>')
             [void]$sb.AppendLine('<svg width="' + $w + '" height="' + $h + '" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI,Arial,sans-serif">')
             [void]$sb.AppendLine('<rect x="' + $ml + '" y="4" width="10" height="10" fill="#c62828"/><text x="' + ($ml + 14) + '" y="13" font-size="11" fill="#333">App/Windows failure</text>')
             [void]$sb.AppendLine('<rect x="' + ($ml + 160) + '" y="4" width="10" height="10" fill="#0b5394"/><text x="' + ($ml + 174) + '" y="13" font-size="11" fill="#333">Installer / informational</text>')
-            for ($v = 0; $v -le $max; $v += $step) {
-                $y = $mt + $ph - [int]($v * $ph / $max)
+            for ($v2 = 0; $v2 -le $max; $v2 += $step) {
+                $y = $mt + $ph - [int]($v2 * $ph / $max)
                 [void]$sb.AppendLine('<line x1="' + $ml + '" y1="' + $y + '" x2="' + ($w - $mr) + '" y2="' + $y + '" stroke="#e8e8e8"/>')
-                [void]$sb.AppendLine('<text x="' + ($ml - 6) + '" y="' + ($y + 4) + '" font-size="10" fill="#666" text-anchor="end">' + $v + '</text>')
+                [void]$sb.AppendLine('<text x="' + ($ml - 6) + '" y="' + ($y + 4) + '" font-size="10" fill="#666" text-anchor="end">' + $v2 + '</text>')
             }
             for ($i = 0; $i -lt $n; $i++) {
                 $b = $tl[$i]
@@ -333,9 +356,11 @@ function Write-HtmlReport {
                 if ($tot -gt 0) {
                     [void]$sb.AppendLine('<text x="' + ($x + [int]($barW / 2)) + '" y="' + ($yi - 4) + '" font-size="10" fill="#333" text-anchor="middle">' + $tot + '</text>')
                 }
-                $lbl = ([datetime]::ParseExact($b.date, 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)).ToString('MM-dd')
-                $lx = $ml + $i * $colW + [int]($colW / 2)
-                [void]$sb.AppendLine('<text x="' + $lx + '" y="' + ($mt + $ph + 16) + '" font-size="9" fill="#666" text-anchor="middle">' + $lbl + '</text>')
+                if (($i % $lblStep) -eq 0 -or $i -eq ($n - 1)) {
+                    $lbl = ([datetime]::ParseExact($b.date, 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)).ToString('MM-dd')
+                    $lx = $ml + $i * $colW + [int]($colW / 2)
+                    [void]$sb.AppendLine('<text x="' + $lx + '" y="' + ($mt + $ph + 16) + '" font-size="9" fill="#666" text-anchor="middle">' + $lbl + '</text>')
+                }
             }
             [void]$sb.AppendLine('<line x1="' + $ml + '" y1="' + ($mt + $ph) + '" x2="' + ($w - $mr) + '" y2="' + ($mt + $ph) + '" stroke="#999"/>')
             [void]$sb.AppendLine('<line x1="' + $ml + '" y1="' + $mt + '" x2="' + $ml + '" y2="' + ($mt + $ph) + '" stroke="#999"/>')
@@ -359,7 +384,7 @@ function Write-HtmlReport {
     }
     [void]$sb.AppendLine('<p style="color:#888;font-size:11px">Generated by Invoke-AdvancedDesktopSelfCheck (windows-desktop-selfcheck). Read-only: no system changes were made.</p>')
     [void]$sb.AppendLine('</body></html>')
-    Set-Content -Path $Path -Value $sb.ToString() -Encoding UTF8
+    Set-Content -LiteralPath $Path -Value $sb.ToString() -Encoding UTF8
 }
 try {
     $os   = Get-CimInstance -ClassName Win32_OperatingSystem
@@ -622,7 +647,13 @@ try {
     } catch { }
     $rel = [ordered]@{ available = $false; source = 'Win32_ReliabilityRecords'; correlationWindowSeconds = $CorrelationSeconds; recordCount = 0; summary = $null; timelineDays = 0; timeline = @(); records = @(); note = '' }
     try {
-        $failures = @(Get-CimInstance -ClassName Win32_ReliabilityRecords -ErrorAction Stop | Sort-Object TimeGenerated -Descending | Select-Object -First $ReliabilityCount)
+        # Full reliability history, newest first. The detailed (correlated) list is
+        # capped at -ReliabilityCount; the time-line uses every record inside the
+        # $TimelineDays window (31 days by default) so no day is undercounted.
+        $allRecs = @(Get-CimInstance -ClassName Win32_ReliabilityRecords -ErrorAction Stop | Sort-Object TimeGenerated -Descending)
+        $failures = @($allRecs | Select-Object -First $ReliabilityCount)
+        $tlStart = (Get-Date).Date.AddDays(-($TimelineDays - 1))
+        $tlRecs = @($allRecs | Where-Object { $_.TimeGenerated -ge $tlStart })
         $rel.available = $true
         $rel.recordCount = $failures.Count
         $rel.note = "records = latest $ReliabilityCount reliability events; correlatedEvents = Critical/Error/Warning from Application+System logs within +/-$CorrelationSeconds s, sorted by severity then time proximity, capped at $MaxEventsPerRecord per record; messages truncated to $MessageMaxChars chars"
@@ -640,30 +671,29 @@ try {
         }
         $rel.records = @($relRecords)
         $now = Get-Date
-        $last24 = @($failures | Where-Object { $_.TimeGenerated -gt $now.AddHours(-24) }).Count
-        $last7d = @($failures | Where-Object { $_.TimeGenerated -gt $now.AddDays(-7) }).Count
-        $byProduct = @($failures | Group-Object { if ($_.ProductName) { $_.ProductName } else { $_.SourceName } } | Sort-Object Count -Descending)
-        $rel.summary = [ordered]@{ failuresLast24h = $last24; failuresLast7d = $last7d; lastFailure = $(if ($failures.Count) { (FmtTime $failures[0].TimeGenerated) } else { $null }); topProducts = @($byProduct | Select-Object -First 5 | ForEach-Object { "$($_.Name) x$($_.Count)" }) }
-        $days = [Math]::Max(1, [int][Math]::Ceiling($EventHours / 24))
-        $rel.timelineDays = $days
+        $last24 = @($tlRecs | Where-Object { $_.TimeGenerated -gt $now.AddHours(-24) }).Count
+        $last7d = @($tlRecs | Where-Object { $_.TimeGenerated -gt $now.AddDays(-7) }).Count
+        $byProduct = @($tlRecs | Group-Object { if ($_.ProductName) { $_.ProductName } else { $_.SourceName } } | Sort-Object Count -Descending)
+        $rel.summary = [ordered]@{ windowDays = $TimelineDays; failuresLast24h = $last24; failuresLast7d = $last7d; failuresInWindow = $tlRecs.Count; lastFailure = $(if ($failures.Count) { (FmtTime $failures[0].TimeGenerated) } else { $null }); topProducts = @($byProduct | Select-Object -First 5 | ForEach-Object { "$($_.Name) x$($_.Count)" }) }
+        $rel.timelineDays = $TimelineDays
         $today = (Get-Date).Date
         $buckets = New-Object System.Collections.ArrayList
-        for ($i = $days - 1; $i -ge 0; $i--) {
+        for ($i = $TimelineDays - 1; $i -ge 0; $i--) {
             $d = $today.AddDays(-$i)
-            $dayRecs = @($failures | Where-Object { $_.TimeGenerated.Date -eq $d })
+            $dayRecs = @($tlRecs | Where-Object { $_.TimeGenerated.Date -eq $d })
             $infos = @($dayRecs | Where-Object { $_.SourceName -match 'MsiInstaller' -and $_.Message -match 'status:\s*0' })
             $fails = @($dayRecs | Where-Object { -not ($_.SourceName -match 'MsiInstaller' -and $_.Message -match 'status:\s*0') })
             $null = $buckets.Add([ordered]@{ date = $d.ToString('yyyy-MM-dd'); failures = $fails.Count; informational = $infos.Count; products = @($dayRecs | Group-Object { if ($_.ProductName) { $_.ProductName } else { $_.SourceName } } | ForEach-Object { "$($_.Name) x$($_.Count)" }) })
         }
         $rel.timeline = @($buckets)
-        $rel.note += "; timeline = daily failure/informational buckets for the last $days day(s) (window follows -EventHours)"
+        $rel.note += "; timeline = daily failure/informational buckets for the last $TimelineDays day(s) (one month by default; -TimelineDays 0 follows -EventHours)"
         $st = if ($last7d -gt 5) { 'WARN' } elseif ($last7d -gt 0) { 'INFO' } else { 'PASS' }
-        Add-Check -Area 'Reliability' -Name 'RecentFailures' -Status $st -Detail "$($failures.Count) reliability record(s) collected; last 24h: $last24; last 7d: $last7d; top: $(($rel.summary.topProducts -join '; '))" -Recommendation $(if ($st -eq 'WARN') { 'Frequent app/Windows failures: analyze reliability.records[].correlatedEvents for faulting modules; update/reinstall affected apps and drivers.' } else { '' })
+        Add-Check -Area 'Reliability' -Name 'RecentFailures' -Status $st -Detail "$($failures.Count) reliability record(s) collected; last 24h: $last24; last 7d: $last7d; window ($TimelineDays d): $($tlRecs.Count); top: $(($rel.summary.topProducts -join '; '))" -Recommendation $(if ($st -eq 'WARN') { 'Frequent app/Windows failures: analyze reliability.records[].correlatedEvents for faulting modules; update/reinstall affected apps and drivers.' } else { '' })
         $repeat = @($byProduct | Where-Object { $_.Count -ge 3 })
         if ($repeat.Count) {
-            Add-Check -Area 'Reliability' -Name 'RecurringFailures' -Status 'WARN' -Detail ('Repeated failures (>=3 in window): ' + (($repeat | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join '; ')) -Recommendation 'Recurring crash source: inspect its reliability.records entries + correlatedEvents (faulting module / exception code), then patch, reinstall, or roll back that component.'
+            Add-Check -Area 'Reliability' -Name 'RecurringFailures' -Status 'WARN' -Detail ("Repeated failures (>=3 in the last $TimelineDays days): " + (($repeat | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join '; ')) -Recommendation 'Recurring crash source: inspect its reliability.records entries + correlatedEvents (faulting module / exception code), then patch, reinstall, or roll back that component.'
         } else {
-            Add-Check -Area 'Reliability' -Name 'RecurringFailures' -Status 'PASS' -Detail 'No product failed 3+ times in the collected window'
+            Add-Check -Area 'Reliability' -Name 'RecurringFailures' -Status 'PASS' -Detail "No product failed 3+ times in the last $TimelineDays days"
         }
     } catch {
         $rel.note = 'Win32_ReliabilityRecords unavailable: ' + $_.Exception.Message
@@ -690,16 +720,23 @@ try {
     $out.checks      = @($script:Checks)
     $out.reliability = $rel
     $out.remediation = @($script:Checks | Where-Object { $_['recommendation'] } | ForEach-Object { '[{0}/{1}] {2}' -f $_['area'], $_['name'], $_['recommendation'] })
-    if ($ReportPath) {
+    if (-not $NoReport) {
         try {
+            if ([string]::IsNullOrWhiteSpace($ReportPath)) {
+                $rptDir = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Temp' } elseif ($env:TEMP) { $env:TEMP } else { (Get-Location).Path }
+                $ReportPath = Join-Path $rptDir 'selfcheck.html'
+            }
             if (-not [System.IO.Path]::IsPathRooted($ReportPath)) { $ReportPath = Join-Path (Get-Location).Path $ReportPath }
+            $ReportPath = [System.IO.Path]::GetFullPath($ReportPath)
             $dir = Split-Path $ReportPath -Parent
-            if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+            if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
             Write-HtmlReport -Path $ReportPath
+            if (-not (Test-Path -LiteralPath $ReportPath)) { throw "report writer reported success but $ReportPath does not exist" }
             $out.reportFile = $ReportPath
         } catch { $out.reportError = $_.Exception.Message }
     }
-    Emit-Result -Message ("Self-check completed: overall=$overall score=$score ($nFail fail / $nWarn warn / $nPass pass / $nSkip skipped); reliability records=$($rel.recordCount)")
+    $rptNote = if ($out.reportFile) { $out.reportFile } elseif ($out.reportError) { 'FAILED: ' + $out.reportError } else { 'skipped (-NoReport)' }
+    Emit-Result -Message ("Self-check completed: overall=$overall score=$score ($nFail fail / $nWarn warn / $nPass pass / $nSkip skipped); reliability records=$($rel.recordCount); report=$rptNote")
 }
 catch {
     Emit-Result -Code 1 -Message ('FAILED: ' + $_.Exception.Message)

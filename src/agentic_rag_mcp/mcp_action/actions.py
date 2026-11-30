@@ -8,7 +8,7 @@ import re
 import uuid
 from typing import Any
 
-from ..windows_mcp.client import call_tool
+from ..windows_mcp.client import call_tool, current_bridge_url
 from . import health
 
 _ACTION_ID = "windows_default_printer"
@@ -606,6 +606,43 @@ async def _cleanup_health_artifacts(run_id: str) -> dict[str, str]:
     return {"status": "failed"}
 
 
+async def _fetch_health_artifacts(run_id: str) -> tuple[bytes, bytes] | None:
+    """Spec 053: carry one remote client's run artifacts back through its own
+    bridge with the fixed read-only fetch script. None means the artifacts
+    could not be fetched or decoded — no partial trust, no retry. Runs in
+    the same call context as the wrapper, so the fetch reaches the client
+    the wrapper wrote them on."""
+    try:
+        out = await call_tool(
+            "PowerShell",
+            {
+                "command": health.build_health_fetch_script(run_id),
+                "timeout": health.FETCH_TIMEOUT_S,
+            },
+            "mcp-action-system-health-check",
+            audit=None,
+            consent_attempts=2,
+            text_bound=health.FETCH_TEXT_BOUND,
+        )
+        if (
+            not isinstance(out, dict)
+            or out.get("status") != "ok"
+            or out.get("truncated")
+        ):
+            return None
+        marker = parse_marked_json(out.get("text", ""))
+    except Exception:  # noqa: BLE001 - no host text crosses the boundary
+        return None
+    if not isinstance(marker, dict) or marker.get("status") != "ok":
+        return None
+    try:
+        json_bytes = base64.b64decode(marker.get("json", ""), validate=True)
+        html_bytes = base64.b64decode(marker.get("html", ""), validate=True)
+    except Exception:  # noqa: BLE001 - malformed transport data is untrusted
+        return None
+    return json_bytes, html_bytes
+
+
 class ReviewedActions:
     """The confirmed Windows handlers; no arbitrary caller script is accepted."""
 
@@ -701,15 +738,32 @@ class ReviewedActions:
                 return _health_error("The system health check timeout occurred and was not retried.")
             return _health_error("The system health check failed before producing valid artifacts.")
 
+        # spec 053: the wrapper runs on the session's target machine, so a
+        # remote client's artifacts never reach this host's /mnt/c mount —
+        # carry them back through that same client bridge, bounded. Local
+        # runs keep today's mount read byte-for-byte.
+        json_bytes = html_bytes = None
+        if current_bridge_url():
+            fetched = await _fetch_health_artifacts(run_id)
+            if fetched is None:
+                return _health_error(
+                    "The remote system health report could not be fetched from the client; it was not retried."
+                )
+            json_bytes, html_bytes = fetched
+
         try:
-            payload = health.read_health_json(run_id)
+            if json_bytes is None:
+                json_bytes = health.read_health_json_bytes(run_id)
+            payload = health.decode_health_json(json_bytes)
             summary = health.normalize_health_payload(payload)
         except Exception:  # noqa: BLE001 - malformed host data is untrusted
             return _health_error("The system health check returned malformed health data.")
 
         try:
-            html_bytes = health.read_health_html(run_id)
-        except Exception:  # noqa: BLE001 - report failure must not discard summary
+            if html_bytes is None:
+                html_bytes = health.read_health_html_bytes(run_id)
+            html_bytes = health.validate_health_html(html_bytes)
+        except Exception:  # noqa: BLE001 - report failure must not discard the summary
             html_bytes = None
         cleanup = await _cleanup_health_artifacts(run_id)
 

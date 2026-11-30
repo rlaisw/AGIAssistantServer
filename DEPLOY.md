@@ -551,8 +551,21 @@ enabled = true
   # 2. autostart on boot (survives reboots):
   schtasks /create /tn "agentic-rag-port-bridge" /tr "py C:\ProgramData\agentic-rag\bridge\bridge.py" /sc onstart /rl limited /f
   # 3. firewall — scope to the WSL host only (re-scope if the host IP changes):
-  New-NetFirewallRule -DisplayName "agentic-rag windows-mcp bridge" -Direction Inbound -Protocol TCP -LocalPort 18800 -RemoteAddress 10.161.141.94 -Action Allow
-  New-NetFirewallRule -DisplayName "agentic-rag officemcp bridge" -Direction Inbound -Protocol TCP -LocalPort 18888 -RemoteAddress 10.161.141.94 -Action Allow
+   New-NetFirewallRule -DisplayName "agentic-rag windows-mcp bridge" -Direction Inbound -Protocol TCP -LocalPort 18800 -RemoteAddress 10.161.141.94 -Action Allow
+   New-NetFirewallRule -DisplayName "agentic-rag officemcp bridge" -Direction Inbound -Protocol TCP -LocalPort 18888 -RemoteAddress 10.161.141.94 -Action Allow
+   ```
+- **Health-script staging on the client (REQUIRED for remote `system_health_check`;
+  bug `the-health-check-ran-but-failed`)**: the pinned script must also exist on each
+  registered client — the wrapper hashes `C:\ProgramData\agentic-rag\health\health-check.ps1`
+   ON THE TARGET and fails closed on any mismatch. Copy the repo's
+   `windows/health-check.ps1` (SHA-256 `7f24dc8542a2a91…efbc0`, re-verified at run
+   time) to that fixed path; no schtasks needed — the remote run, artifact fetch, and
+   cleanup are all sidecar-driven through the client's bridge. **Re-copy this file on
+   every script update** — a stale copy fails closed at the run-time hash check
+   (latest update: 2026-11-30, EventHours 744 / 31-day window):
+  ```powershell
+   mkdir C:\ProgramData\agentic-rag\health -Force
+   copy <repo>\windows\health-check.ps1 C:\ProgramData\agentic-rag\health\health-check.ps1
   ```
 - **Gateway registration (REQUIRED for the agent lanes)** — the Hermes
   gateway agent needs real tools against the client's services; register

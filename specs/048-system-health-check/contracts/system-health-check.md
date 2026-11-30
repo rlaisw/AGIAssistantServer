@@ -66,7 +66,7 @@ Plain yes on the immediately following `N+1` turn executes the stored action. Co
     "status": "published",
     "report_url": "http://localhost:28080/mcp-action/reports/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     "expires_in_s": 900,
-    "usage": "When host_path_status is written, present Complete report file: <host_path> once and do not include a /mcp-action/reports/ URL. The complete report is returned in report.html and is appended verbatim by the finalizer. A temporary link may be used once only when no host file was written."
+    "usage": "When host_path_status is written, the finalizer presents 'Complete report file: <host_path>' as a clickable link to the temporary report URL (plain text when no report was published); a bare /mcp-action/reports/ URL must not be presented in the answer. The complete report is returned in report.html and is appended verbatim by the finalizer. A temporary link may be used once only when no host file was written."
   },
   "display": {"status": "displayed"},
   "screenshot": {"status": "captured", "capture_scope": "foreground-window", "image_url": "http://localhost:28080/mcp-action/screenshots/BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", "expires_in_s": 900},

@@ -26,6 +26,14 @@ _HEALTH_WAIT_NOTICE = (
     "Please wait about 2-5 minutes and do not use the keyboard or mouse during "
     "System-Self-Check is running\nuntil the report is finished"
 )
+# bug verification-screenshot-does-not-display session: the user asked for the
+# hands-off wait reminder on the printer actions too — the automation drives
+# the desktop during a confirmed execution, so the draft tells the user to
+# keep away from keyboard/mouse until the action finishes.
+_ACTION_WAIT_NOTICE = (
+    "Please wait about 1-2 minutes and do not use the keyboard or mouse "
+    "while the automatic action is running\nuntil it is finished"
+)
 _ACTION_PARAMETERS = {
     "windows_default_printer": frozenset({"printer"}),
     "word_printer_duplex": frozenset({"printer", "orientation"}),
@@ -73,6 +81,58 @@ if ($window) {
     $json = @{ region = $region } | ConvertTo-Json -Compress
     Write-Output ('MCP_ACTION_JSON:' +
         [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json)))
+}
+"""
+# Names a restore must never target: the PID-0 pseudo-process ("Idle"),
+# kernel/session shells, and service hosts — an App switch to any of them
+# can only hunt for ~24 s and fail (bug no-bring-agi-chat-ui-to-front-...).
+_Foreground_REJECTS = frozenset(
+    {"idle", "system", "registry", "services", "dwm", "logonui", "sihost", "svchost"}
+)
+# The restore switch is cosmetic — past this bound the answer streams and the
+# switch finishes in the background. Above a fast switch (sub-second to a few
+# seconds remote) and the ~24 s failed-name timeout path was never worth
+# waiting for; 15 s proved pure waste on a301-11120 where the App switch
+# failed twice at ~35 s (bound hit, then failure) — 5 s keeps a fast-success
+# window without burning answer time (bug mcp-action-of-set-default-printer-
+# uat-very-slow, follow-up 2026-11-30).
+_RESTORE_BOUND_S = 5.0
+# The pre-action foreground window is almost always the chat UI the user just
+# confirmed in — its process name lets the finished action switch it back to
+# front so the answer (and verification screenshot) is immediately visible.
+# UIAutomationClient (assembly load, no csc.exe — the C# here-string variant
+# dies on hosts whose .NET Framework compiler is missing, e.g. a301-11120) and
+# the same window walk as _FOREGROUND_RECT_SCRIPT.
+_FOREGROUND_PROCESS_SCRIPT = r"""
+Add-Type -AssemblyName UIAutomationClient
+$focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+$walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+$window = $focused
+while ($window -and
+    $window.Current.ControlType -ne [System.Windows.Automation.ControlType]::Window) {
+    $window = $walker.GetParent($window)
+}
+if ($window) {
+    $processId = [int]$window.Current.ProcessId
+    # PID 0 / inaccessible means no real owner — skip instead of targeting
+    # the PID-0 pseudo-process ("Idle"). No bare `return` anywhere: it
+    # poisons the tool session (CLIXML stream leak).
+    if ($processId -gt 0) {
+        $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
+        if ($process) {
+            # Protected processes can throw on .Path — never leak to the
+            # error stream; fall back to ProcessName.exe.
+            $path = $null
+            try { $path = $process.Path } catch { $path = $null }
+            # The App switch tool matches the executable name (WINWORD.EXE
+            # form); ProcessName strips the extension, so emit the .exe leaf.
+            $name = if ($path) { Split-Path -Leaf $path }
+                    else { "$($process.ProcessName).exe" }
+            $json = @{ process = $name } | ConvertTo-Json -Compress
+            Write-Output ('MCP_ACTION_JSON:' +
+                [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json)))
+        }
+    }
 }
 """
 _ACTION_RESULT_KEYS = (
@@ -386,6 +446,7 @@ def _timing(
     finished: float,
     display_s: float | None = None,
     screenshot_s: float | None = None,
+    restore_s: float | None = None,
 ) -> dict:
     return {
         "queue_wait_s": max(0.0, execution_started - queued_at),
@@ -393,6 +454,7 @@ def _timing(
         "total_s": max(0.0, finished - queued_at),
         "display_s": display_s,
         "screenshot_s": screenshot_s,
+        "restore_s": restore_s,
     }
 
 
@@ -703,6 +765,7 @@ class McpActionService:
             "status": "pending-confirmation",
             "action_id": proposal.action_id,
             "effect": proposal.effect,
+            "notice": _ACTION_WAIT_NOTICE,
             "offer": _OFFER,
             "expires_in_s": _EXPIRES_IN_S,
             "caveats": proposal.caveats,
@@ -723,6 +786,103 @@ class McpActionService:
             if token is not None:
                 bridge_reset(token)
 
+    async def _foreground_process(self, conversation_id: str) -> str | None:
+        """Identify the pre-action foreground window's process name."""
+        try:
+            result = await call_tool(
+                "PowerShell",
+                {"command": _FOREGROUND_PROCESS_SCRIPT, "timeout": 10},
+                conversation_id,
+                self.audit,
+            )
+        except Exception:  # noqa: BLE001 - restore is best-effort
+            return None
+        if (
+            not isinstance(result, dict)
+            or result.get("status") != "ok"
+            or result.get("truncated")
+        ):
+            return None
+        # A garbage or marker-less response (CLIXML stream noise, empty
+        # script output) must never kill the action — parse failure means
+        # no identifiable window, i.e. restore simply skips.
+        try:
+            payload = parse_marked_json(result.get("text", ""))
+        except Exception:  # noqa: BLE001 - probe is best-effort only
+            return None
+        process = payload.get("process") if isinstance(payload, dict) else None
+        if not isinstance(process, str) or not process.strip():
+            return None
+        # PID-0 pseudo-process ("Idle") and system-shell names must never be
+        # restore targets — a doomed App switch burns ~24 s before failing
+        # (bug no-bring-agi-chat-ui-to-front-of-desktop-screen).
+        if process.strip().casefold() in _Foreground_REJECTS:
+            return None
+        return process.strip()
+
+    async def _switch_window(self, name: str, conversation_id: str) -> bool:
+        """One App switch attempt; every failure collapses to False."""
+        try:
+            switched = await call_tool(
+                "App",
+                {"mode": "switch", "name": name},
+                conversation_id,
+                self.audit,
+            )
+        except Exception:  # noqa: BLE001 - restore never masks the action result
+            return False
+        return isinstance(switched, dict) and switched.get("status") == "ok"
+
+    async def _restore_foreground(
+        self, previous: str | None, conversation_id: str
+    ) -> tuple[dict, float]:
+        """Bring the pre-action foreground window (the chat UI) back to front.
+
+        The switch is a cosmetic stage, so it never delays the answer: past
+        its bound it keeps running in the background (shielded, not
+        cancelled) and the result reports `switching` (bug
+        mcp-action-of-set-default-printer-uat-very-slow — a minimized-window
+        restore measured 109.5 s and blocked the whole answer).
+        """
+        started = self._clock()
+        if not previous:
+            # One fresh probe at restore time: the pre-action probe may have
+            # hit a locked screen while the user is usually back by now.
+            previous = await self._foreground_process(conversation_id)
+        if not previous:
+            return (
+                {
+                    "status": "skipped",
+                    "reason": "The pre-action foreground window could not be identified.",
+                },
+                0.0,
+            )
+        task = asyncio.create_task(self._switch_window(previous, conversation_id))
+        try:
+            ok = await asyncio.wait_for(
+                asyncio.shield(task), timeout=_RESTORE_BOUND_S
+            )
+        except TimeoutError:
+            # Shield: the switch keeps running. Retrieve any late failure so
+            # the loop never logs "Task exception was never retrieved"; the
+            # windows-mcp-app audit row lands when the call completes.
+            task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
+            return (
+                {
+                    "status": "switching",
+                    "process": previous,
+                    "note": (
+                        "The window switch is still running and will finish "
+                        "on its own; the answer is complete."
+                    ),
+                },
+                max(0.0, self._clock() - started),
+            )
+        return (
+            {"status": "switched" if ok else "failed", "process": previous},
+            max(0.0, self._clock() - started),
+        )
+
     async def __execute_locked(self, proposal, conversation_id: str,
                                queued_at: float) -> dict:
         async with self._desktop_lock:
@@ -741,6 +901,12 @@ class McpActionService:
                     "reason": "The full action budget was no longer available; nothing executed.",
                     "timing": _timing(queued_at, execution_started, finished),
                 }
+
+            # Capture what window is in front BEFORE the automation runs —
+            # it is almost always the chat UI the user confirmed in, and it
+            # is switched back to front after the action finishes so the
+            # answer is immediately visible.
+            previous_fg = await self._foreground_process(conversation_id)
 
             try:
                 if proposal.action_id == _HEALTH:
@@ -764,6 +930,9 @@ class McpActionService:
                     execution_started,
                     action_budget_s,
                 )
+                result["restore"], stage_times["restore_s"] = (
+                    await self._restore_foreground(previous_fg, conversation_id)
+                )
                 finished = self._clock()
                 result["timing"] = _timing(
                     queued_at, execution_started, finished, **stage_times
@@ -783,6 +952,9 @@ class McpActionService:
                 result["screenshot"] = {"status": "skipped"}
                 result.setdefault("reason", _EXECUTION_ERROR)
 
+            result["restore"], stage_times["restore_s"] = (
+                await self._restore_foreground(previous_fg, conversation_id)
+            )
             finished = self._clock()
             result["timing"] = _timing(
                 queued_at, execution_started, finished, **stage_times
@@ -862,9 +1034,11 @@ class McpActionService:
                 "report_url": url,
                 "expires_in_s": report.get("expires_in_s", _EXPIRES_IN_S),
                 "usage": (
-                    "When report.host_path_status is 'written', present "
-                    "report.host_path once as 'Complete report file: <path>' "
-                    "and do not include a /mcp-action/reports/ URL. "
+                    "When report.host_path_status is 'written', the finalizer "
+                    "presents 'Complete report file: <path>' as a clickable link "
+                    "to this temporary report URL (plain text when no report was "
+                    "published); a bare /mcp-action/reports/ URL must not be "
+                    "presented in the answer. "
                     "The complete HTML report is in report.html and is appended "
                     "verbatim by the finalizer. If no host path was written, "
                     "a temporary report link may be used once."
@@ -1106,6 +1280,9 @@ class McpActionService:
                 f"{label}:verification={verification}:display={display_status}"
                 f":screenshot={screenshot_status}"
             )
+            restore = result.get("restore")
+            if isinstance(restore, dict):
+                outcome += f":restore={restore.get('status', 'not-attempted')}"
             health = result.get("health")
             if isinstance(health, dict):
                 counts = health.get("counts") if isinstance(health.get("counts"), dict) else {}

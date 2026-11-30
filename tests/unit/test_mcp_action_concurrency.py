@@ -16,10 +16,26 @@ from copy import deepcopy
 
 import pytest
 
+import agentic_rag_mcp.mcp_action.service as service_mod
 from agentic_rag_mcp.mcp_action.service import McpActionService
 from agentic_rag_mcp.mcp_action.state import ProposalStore
 
 ACTION_ID = "windows_default_printer"
+
+
+@pytest.fixture(autouse=True)
+def _no_host_foreground_probe(monkeypatch):
+    # The pre-action foreground probe (chat-UI restore) must never reach a
+    # real Windows host from these orchestration doubles — return a non-ok
+    # result so the probe short-circuits and restore reports skipped.
+    from unittest.mock import AsyncMock
+
+    monkeypatch.setattr(
+        service_mod,
+        "call_tool",
+        AsyncMock(return_value={"status": "error", "text": ""}),
+        raising=False,
+    )
 PRINTER_A = "Test Printer A"
 PRINTER_B = "Test Printer B"
 HEALTH_ACTION_ID = "system_health_check"
@@ -382,6 +398,8 @@ async def test_event_gated_executor_is_desktop_serialized_with_separate_timings(
         "total_s": 20.0,
         "display_s": 2.0,
         "screenshot_s": 3.0,
+        # the foreground probe short-circuits in these doubles → restore skipped
+        "restore_s": 0.0,
     }
     assert actions.trace == [
         f"before:{PRINTER_A}",

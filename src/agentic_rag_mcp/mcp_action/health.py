@@ -12,11 +12,19 @@ HOST_SCRIPT_PATH = r"C:\ProgramData\agentic-rag\health\health-check.ps1"
 HOST_REPORT_DIR = r"C:\ProgramData\agentic-rag\health\reports"
 HOST_REPORT_DIR_WSL = "/mnt/c/ProgramData/agentic-rag/health/reports"
 HOST_USER_REPORT_PATH = r"%LOCALAPPDATA%\Temp\selfcheck.html"
-HEALTH_SCRIPT_SHA256 = "8045e5438e6c5fad3bacb12f468a4a3e9c8fc5840480e9e93948f5fac3f1ee5e"
+HEALTH_SCRIPT_SHA256 = "7f24dc8542a2a91abd3c29f38caefa3f5c2b948e469aaff380c3c2cb6e2efbc0"
 WRAPPER_TIMEOUT_S = 120
 HEALTH_ACTION_BUDGET_S = 180.0
 MAX_JSON_BYTES = 5 * 1024 * 1024
 MAX_HTML_BYTES = 5 * 1024 * 1024
+# spec 053: a remote-client run writes its artifacts on that client — they never
+# reach this host's /mnt/c mount. The fixed read-only fetch carries both back
+# through the client's own bridge inside one marked JSON envelope, so each
+# artifact is capped before encoding and the envelope needs a text bound far
+# above the 4,000-character chat-relay rule (internal data, never relayed).
+FETCH_TIMEOUT_S = 60
+FETCH_TRANSPORT_CAP_BYTES = 1024 * 1024
+FETCH_TEXT_BOUND = 2 * (4 * ((FETCH_TRANSPORT_CAP_BYTES + 2) // 3)) + 4096
 _RUN_ID = re.compile(r"[0-9a-f]{32}")
 _STATUS = frozenset({"pass", "warn", "fail", "info", "skip"})
 _BANNED_KEY_PARTS = (
@@ -103,6 +111,45 @@ exit $p.ExitCode
     )
 
 
+def build_health_fetch_script(run_id: str) -> str:
+    """Fixed read-only fetch of one run's artifacts (spec 053 remote runs).
+
+    The wrapper executes on the session's target machine, so a remote
+    client's report artifacts never reach this host's /mnt/c mount — this
+    script carries them back through that client's own Windows-MCP bridge:
+    both files, base64, inside one marked JSON envelope, each bounded by
+    FETCH_TRANSPORT_CAP_BYTES before encoding. Read-only: Test-Path and
+    ReadAllBytes only."""
+    validate_run_id(run_id)
+    template = r'''
+$ErrorActionPreference='Stop'
+$root='__DIR__'
+$json=Join-Path $root '__RUN__.json'
+$html=Join-Path $root '__RUN__.html'
+$payload=$null
+if (-not (Test-Path -LiteralPath $json) -or -not (Test-Path -LiteralPath $html)) {
+    $payload=@{status='missing'}
+} else {
+    $jb=[System.IO.File]::ReadAllBytes($json)
+    $hb=[System.IO.File]::ReadAllBytes($html)
+    $cap=__CAP__
+    if ($jb.Length -gt $cap -or $hb.Length -gt $cap) {
+        $payload=@{status='too-large'}
+    } else {
+        $payload=@{status='ok';json=[Convert]::ToBase64String($jb);html=[Convert]::ToBase64String($hb)}
+    }
+}
+$out=$payload|ConvertTo-Json -Compress
+Write-Output ('MCP_ACTION_JSON:'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($out)))
+'''
+    return (
+        template.replace("__DIR__", HOST_REPORT_DIR)
+        .replace("__CAP__", str(FETCH_TRANSPORT_CAP_BYTES))
+        .replace("__RUN__", run_id)
+        .strip()
+    )
+
+
 def _read_bounded(path: Path, max_bytes: int) -> bytes:
     if not path.is_file():
         raise ValueError("health artifact missing")
@@ -119,9 +166,33 @@ def _report_root(report_root: Path | str | None) -> Path:
     return Path(report_root) if report_root is not None else Path(HOST_REPORT_DIR_WSL)
 
 
-def read_health_json(run_id: str, report_root: Path | str | None = None) -> dict:
+def read_health_json_bytes(
+    run_id: str, report_root: Path | str | None = None
+) -> bytes:
     validate_run_id(run_id)
-    data = _read_bounded(_report_root(report_root) / f"{run_id}.json", MAX_JSON_BYTES)
+    return _read_bounded(
+        _report_root(report_root) / f"{run_id}.json", MAX_JSON_BYTES
+    )
+
+
+def read_health_html_bytes(
+    run_id: str, report_root: Path | str | None = None
+) -> bytes:
+    validate_run_id(run_id)
+    return _read_bounded(
+        _report_root(report_root) / f"{run_id}.html", MAX_HTML_BYTES
+    )
+
+
+def decode_health_json(data: bytes, max_bytes: int = MAX_JSON_BYTES) -> dict:
+    """Validate and decode health JSON bytes from any source (mount or bridge)."""
+    if not isinstance(data, (bytes, bytearray)) or len(data) == 0:
+        raise ValueError("health artifact missing")
+    data = bytes(data)
+    if len(data) > max_bytes:
+        raise ValueError("health artifact size invalid")
+    if b"\x00" in data:
+        raise ValueError("health artifact contains NUL")
     try:
         payload = json.loads(data.decode("utf-8-sig"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -131,11 +202,17 @@ def read_health_json(run_id: str, report_root: Path | str | None = None) -> dict
     return payload
 
 
-def read_health_html(run_id: str, report_root: Path | str | None = None) -> bytes:
-    validate_run_id(run_id)
-    html_bytes = _read_bounded(
-        _report_root(report_root) / f"{run_id}.html", MAX_HTML_BYTES
-    )
+def validate_health_html(
+    html_bytes: bytes, max_bytes: int = MAX_HTML_BYTES
+) -> bytes:
+    """Validate health HTML bytes from any source (mount or bridge)."""
+    if not isinstance(html_bytes, (bytes, bytearray)) or len(html_bytes) == 0:
+        raise ValueError("health artifact missing")
+    html_bytes = bytes(html_bytes)
+    if len(html_bytes) > max_bytes:
+        raise ValueError("health artifact size invalid")
+    if b"\x00" in html_bytes:
+        raise ValueError("health artifact contains NUL")
     html_text = html_bytes.decode("utf-8-sig", errors="strict")
     lowered = html_text.casefold()
     if (
@@ -145,6 +222,16 @@ def read_health_html(run_id: str, report_root: Path | str | None = None) -> byte
     ):
         raise ValueError("health HTML invalid")
     return html_bytes
+
+
+def read_health_json(run_id: str, report_root: Path | str | None = None) -> dict:
+    validate_run_id(run_id)
+    return decode_health_json(read_health_json_bytes(run_id, report_root))
+
+
+def read_health_html(run_id: str, report_root: Path | str | None = None) -> bytes:
+    validate_run_id(run_id)
+    return validate_health_html(read_health_html_bytes(run_id, report_root))
 
 
 def read_health_artifacts(

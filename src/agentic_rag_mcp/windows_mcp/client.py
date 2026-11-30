@@ -45,6 +45,12 @@ def bridge_reset(token) -> None:
     _bridge_url.reset(token)
 
 
+def current_bridge_url() -> str | None:
+    """Spec 053: the active per-call-tree Windows-MCP bridge URL, or None
+    when the call tree acts on this host's own local transport."""
+    return _bridge_url.get()
+
+
 @dataclass(frozen=True)
 class CapturedImage:
     data: bytes
@@ -95,11 +101,14 @@ def validate_args(tool: str, args: dict | None) -> tuple[bool, str | None]:
     return True, None
 
 
-def bound_text(text: str) -> tuple[str, bool]:
+def bound_text(text: str, bound: int = TEXT_BOUND) -> tuple[str, bool]:
     """House-rule bounding: the relay never exceeds TEXT_BOUND characters
-    and the truncation is named honestly by the caller when it happens."""
+    and the truncation is named honestly by the caller when it happens.
+    Only the internal spec-053 artifact fetch deliberately raises the bound
+    (still bounded, never chat-relayed); every chat-facing lane keeps the
+    default."""
     t = text or ""
-    return t[:TEXT_BOUND], len(t) > TEXT_BOUND
+    return t[:bound], len(t) > bound
 
 
 def _extract_image(content: list) -> CapturedImage:
@@ -238,11 +247,14 @@ async def call_tool(tool: str, args: dict, conversation_id: str,
                     audit: HermesAudit | None = None, *,
                     include_images: bool = False,
                     consent_attempts: int = 8,
-                    bridge_url: str | None = None) -> dict:
+                    bridge_url: str | None = None,
+                    text_bound: int = TEXT_BOUND) -> dict:
     """One consented tool call through the repaired lane. Every path —
     executed, blocked, error — audits exactly one row. `bridge_url`/the
     spec-053 context target select the machine this call acts on; both
-    empty keep today's local transport byte-identical (FR-002)."""
+    empty keep today's local transport byte-identical (FR-002).
+    `text_bound` stays TEXT_BOUND for every chat-facing relay; the
+    spec-053 health artifact fetch passes its own larger bounded value."""
     t0 = time.monotonic()
     ok, reason = validate_args(tool, args)
     if not ok:
@@ -331,7 +343,7 @@ async def call_tool(tool: str, args: dict, conversation_id: str,
                             conversation_id=conversation_id,
                             duration_s=time.monotonic() - t0)
                     return envelope
-                bounded, truncated = bound_text(text)
+                bounded, truncated = bound_text(text, text_bound)
                 envelope = {"status": "ok", "tool": tool, "text": bounded,
                             "truncated": truncated}
                 if truncated:

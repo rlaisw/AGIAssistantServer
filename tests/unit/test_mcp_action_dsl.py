@@ -1031,6 +1031,8 @@ HEALTH_URL = "http://sidecar:8080/mcp-action/reports/" + "H" * 43
 HEALTH_FORGED_URL = "http://sidecar:8080/mcp-action/reports/" + "X" * 43
 HEALTH_SHOT_URL = "http://sidecar:8080/mcp-action/screenshots/" + "I" * 43
 HEALTH_COUNTS = {"pass": 8, "warn": 3, "fail": 1, "info": 2, "skip": 2}
+HEALTH_PATH = r"C:\Users\Test\AppData\Local\Temp\selfcheck.html"
+HEALTH_LINK = f"[Complete report file: {HEALTH_PATH}]({HEALTH_URL})"
 
 
 def _health_execution_result(
@@ -1045,7 +1047,7 @@ def _health_execution_result(
     report = {
         "status": report_status,
         "expires_in_s": 900,
-        "host_path": r"C:\Users\Test\AppData\Local\Temp\selfcheck.html",
+        "host_path": HEALTH_PATH,
         "host_path_status": "written",
     }
     if report_status == "published":
@@ -1224,6 +1226,10 @@ def test_health_honesty_guard_tracks_real_health_evidence(graph: dict):
 
     assert "system_health_check" in code
     assert "/mcp-action/reports/" in code
+    # bug complete-report-is-not-clickable-link: react-markdown v10 blanks
+    # file: hrefs (defaultUrlTransform safeProtocol) and browsers block
+    # file:// from http(s) pages — the finalizer must never emit the scheme
+    assert "file://" not in code
     assert re.search(
         r"\breport\.status\s*===?\s*['\"]published['\"]", code
     ), "a report URL must require report.status == published"
@@ -1265,6 +1271,34 @@ def test_offline_honesty_inserts_health_wait_notice_before_offer(graph: dict):
     )
 
 
+def test_offline_honesty_inserts_printer_wait_notice_before_offer(graph: dict):
+    code = _honesty_code(_nodes(graph))
+    notice = (
+        "Please wait about 1-2 minutes and do not use the keyboard or mouse "
+        "while the automatic action is running\nuntil it is finished"
+    )
+    result = {
+        "status": "pending-confirmation",
+        "action_id": "windows_default_printer",
+        "offer": "Do you want me to do it automatically for you?",
+        "notice": notice,
+    }
+    answer = (
+        "Manual steps to change the default printer.\n\n"
+        "Do you want me to do it automatically for you?"
+    )
+
+    guarded = _run_honesty(code, answer, result, phase="draft")
+
+    assert guarded.count(notice) == 1
+    assert guarded.index(notice) < guarded.index(
+        "Do you want me to do it automatically for you?"
+    )
+    assert guarded.rstrip().endswith(
+        "Do you want me to do it automatically for you?"
+    )
+
+
 def test_offline_honesty_appends_a_missing_report_file_path(graph: dict):
     code = _honesty_code(_nodes(graph))
     result = _health_execution_result()
@@ -1279,7 +1313,7 @@ def test_offline_honesty_appends_a_missing_report_file_path(graph: dict):
 
     assert guarded.startswith(answer)
     assert guarded.count(r"C:\Users\Test\AppData\Local\Temp\selfcheck.html") == 1
-    assert HEALTH_URL not in guarded
+    assert guarded.count(HEALTH_LINK) == 1
 
 
 def test_offline_honesty_accepts_warn_overall_with_count_labels(graph: dict):
@@ -1295,7 +1329,7 @@ def test_offline_honesty_accepts_warn_overall_with_count_labels(graph: dict):
 
     assert guarded.startswith(answer)
     assert guarded.count(r"C:\Users\Test\AppData\Local\Temp\selfcheck.html") == 1
-    assert HEALTH_URL not in guarded
+    assert guarded.count(HEALTH_LINK) == 1
 
 
 def test_offline_honesty_accepts_fail_overall_with_count_labels(graph: dict):
@@ -1310,7 +1344,7 @@ def test_offline_honesty_accepts_fail_overall_with_count_labels(graph: dict):
 
     assert guarded.startswith(answer)
     assert guarded.count(r"C:\Users\Test\AppData\Local\Temp\selfcheck.html") == 1
-    assert HEALTH_URL not in guarded
+    assert guarded.count(HEALTH_LINK) == 1
 
 
 def test_offline_honesty_blocks_a_false_pass_claim_with_count_labels(graph: dict):
@@ -1346,7 +1380,7 @@ def test_offline_honesty_appends_the_full_html_report_verbatim(graph: dict):
     assert guarded.startswith(answer)
     assert guarded.count(report_html) == 1
     assert r"C:\Users\Test\AppData\Local\Temp\selfcheck.html" in guarded
-    assert HEALTH_URL not in guarded
+    assert guarded.count(HEALTH_LINK) == 1
     assert guarded.rstrip().endswith(
         "System-Self-Check finished — the complete report is above."
     )
@@ -1380,7 +1414,7 @@ def test_offline_honesty_does_not_guess_an_ambiguous_overall_status(graph: dict)
 
     assert guarded.startswith(answer)
     assert guarded.count(r"C:\Users\Test\AppData\Local\Temp\selfcheck.html") == 1
-    assert HEALTH_URL not in guarded
+    assert guarded.count(HEALTH_LINK) == 1
 
 
 def test_offline_honesty_blocks_a_forged_health_report_url(graph: dict):
@@ -1395,7 +1429,7 @@ def test_offline_honesty_blocks_a_forged_health_report_url(graph: dict):
 
     assert guarded != answer
     assert HEALTH_FORGED_URL not in guarded
-    assert HEALTH_URL not in guarded
+    assert HEALTH_LINK in guarded
     assert r"C:\Users\Test\AppData\Local\Temp\selfcheck.html" in guarded
 
 
@@ -1409,6 +1443,66 @@ def test_offline_honesty_blocks_a_report_url_when_publication_failed(graph: dict
     assert guarded != answer
     assert HEALTH_URL not in guarded
     assert r"C:\Users\Test\AppData\Local\Temp\selfcheck.html" in guarded
+
+
+def test_offline_honesty_linkifies_the_prompted_report_file_path(graph: dict):
+    """Bug complete-report-is-not-clickable-link: the model is prompted to
+    present report.host_path as plain text (never the URL); react-markdown
+    v10 blanks file: hrefs (defaultUrlTransform safeProtocol) and browsers
+    block file:// from http(s) pages, so the finalizer linkifies the
+    prompted line against the published temporary URL."""
+    code = _honesty_code(_nodes(graph))
+    result = _health_execution_result()
+    answer = (
+        "Overall health: WARN (score 72). Reliability Monitor is open. "
+        "Screenshot: captured.\n\n"
+        f"Complete report file: {HEALTH_PATH}"
+    )
+
+    guarded = _run_honesty(code, answer, result)
+
+    assert guarded.count(HEALTH_LINK) == 1
+    assert guarded.count(HEALTH_PATH) == 1
+    assert "](file:" not in guarded
+    assert "file://" not in guarded
+    assert "did not match" not in guarded
+
+
+def test_offline_honesty_report_file_path_without_publication_stays_plain(graph: dict):
+    """No published report → no URL to linkify against: the prompted path
+    stays honest plain text (never a file: scheme)."""
+    code = _honesty_code(_nodes(graph))
+    result = _health_execution_result(report_status="failed")
+    answer = (
+        "Overall health: WARN (score 72).\n\n"
+        f"Complete report file: {HEALTH_PATH}"
+    )
+
+    guarded = _run_honesty(code, answer, result)
+
+    assert guarded == (
+        answer + "\n\nSystem-Self-Check finished — the complete report is above."
+    )
+    assert "](http" not in guarded
+    assert "file://" not in guarded
+
+
+def test_offline_honesty_rewrites_open_link_to_complete_file_link(graph: dict):
+    """A model that emits the fallback '[Open the system health report]' link
+    gets the same owner-visible 'Complete report file' link form — one
+    report reference, never two."""
+    code = _honesty_code(_nodes(graph))
+    result = _health_execution_result()
+    answer = (
+        "Overall health: WARN (score 72).\n\n"
+        f"[Open the system health report]({HEALTH_URL})"
+    )
+
+    guarded = _run_honesty(code, answer, result)
+
+    assert guarded.count(HEALTH_LINK) == 1
+    assert "[Open the system health report]" not in guarded
+    assert "](file:" not in guarded
 
 
 def test_offline_honesty_blocks_fabricated_health_score_and_display(graph: dict):

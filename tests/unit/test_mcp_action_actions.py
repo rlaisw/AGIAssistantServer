@@ -1487,3 +1487,190 @@ def test_system_health_cleanup_failure_is_sanitized_and_does_not_undo_the_report
     assert len(_execution_commands(commands)) == 1
     serialized = json.dumps({key: value for key, value in result.items() if key != "report_html"})
     assert SECRET not in serialized and SECRET_PATH not in serialized
+
+
+# --- Spec 053 (bug the-health-check-ran-but-failed): remote-client runs ------
+# The wrapper executes ON THE CLIENT; its artifacts never reach this host's
+# /mnt/c mount — the fixed read-only fetch carries them back through the
+# client's own bridge, and a refused fetch must never fall back to the host.
+
+REMOTE_BRIDGE_URL = "http://10.161.92.34:18800/sse"
+
+
+@pytest.fixture
+def remote_bridge():
+    token = windows_client.bridge_target(REMOTE_BRIDGE_URL)
+    try:
+        yield REMOTE_BRIDGE_URL
+    finally:
+        windows_client.bridge_reset(token)
+
+
+def _install_health_host_remote(host, *, fetch_marker=None, fetch_envelope=None):
+    """Wrapper + fetch + cleanup for a remote-client run; artifacts arrive
+    only inside the fetch marker — the host filesystem stays untouched."""
+    commands = []
+
+    def side_effect(tool, arguments, *args, **kwargs):
+        command = arguments.get("command", "")
+        commands.append((tool, dict(arguments), kwargs.get("text_bound")))
+        if "-NoReliabilityMonitor" in command:
+            match = HEALTH_RUN_ID_RE.search(command)
+            assert match, "the wrapper must carry a generated 32-hex run id"
+            return _marked(
+                {
+                    "status": "ok",
+                    "run_id": match.group(0),
+                    "exit_code": 0,
+                    "json": True,
+                    "html": True,
+                    "userHtml": True,
+                    "userHtmlPath": r"C:\Users\client\Temp\selfcheck.html",
+                }
+            )
+        if "Remove-Item" in command:
+            return _marked({"status": "ok", "removed": True})
+        assert "ReadAllBytes" in command, "the remote fetch must be the fixed script"
+        if fetch_envelope is not None:
+            return fetch_envelope
+        if fetch_marker is not None:
+            return _marked(fetch_marker)
+        return _marked(
+            {
+                "status": "ok",
+                "json": base64.b64encode(VALID_HEALTH_BYTES).decode("ascii"),
+                "html": base64.b64encode(VALID_REPORT_BYTES).decode("ascii"),
+            }
+        )
+
+    host.side_effect = side_effect
+    return commands
+
+
+def _remote_fetch_calls(commands):
+    return [
+        (arguments, bound)
+        for tool, arguments, bound in commands
+        if "ReadAllBytes" in arguments.get("command", "")
+    ]
+
+
+def test_system_health_remote_run_fetches_client_artifacts(
+    reviewed_actions, host, health_root, remote_bridge
+):
+    commands = _install_health_host_remote(host)
+
+    result = _health_result(reviewed_actions)
+
+    assert result["status"] == "ok"
+    assert result["health"]["status"] == "fail"
+    assert result["health"]["score"] == 80  # recomputed, not the host's claim
+    assert result["report_html"] == VALID_REPORT_BYTES
+    assert result["report_file"]["path"] == r"C:\Users\client\Temp\selfcheck.html"
+    assert result["report_file"]["status"] == "written"
+    assert result["cleanup"]["status"] == "removed"
+
+    # wrapper -> fetch -> cleanup, all through the client's bridge
+    assert [tool for tool, _, _ in commands] == ["PowerShell"] * 3
+    fetch_calls = _remote_fetch_calls(commands)
+    assert len(fetch_calls) == 1
+    fetch_arguments, fetch_bound = fetch_calls[0]
+    assert set(fetch_arguments) <= {"command", "timeout"}
+    assert fetch_arguments["timeout"] == health_module.FETCH_TIMEOUT_S
+    assert fetch_bound == health_module.FETCH_TEXT_BOUND
+    script = fetch_arguments["command"]
+    assert health_module.HOST_REPORT_DIR in script
+    assert str(health_module.FETCH_TRANSPORT_CAP_BYTES) in script
+    assert "ReadAllBytes" in script and "Remove-Item" not in script
+    for forbidden in (SECRET, SECRET_PATH, "user@example.test", "TEST\\user"):
+        assert forbidden not in script
+    # the host's local mount was never consulted for the client's run
+    assert not list(health_root.iterdir())
+
+
+@pytest.mark.parametrize(
+    "fetch_marker",
+    [
+        {"status": "missing"},
+        {"status": "too-large"},
+        {"status": "error", "reason": f"boom {SECRET} {SECRET_PATH}"},
+    ],
+    ids=["missing", "too-large", "error"],
+)
+def test_system_health_remote_fetch_failure_never_falls_back_to_the_mount(
+    reviewed_actions, host, health_root, remote_bridge, fetch_marker
+):
+    _install_health_host_remote(host, fetch_marker=fetch_marker)
+
+    result = _health_result(reviewed_actions)
+
+    reason = fetch_marker.get("reason")
+    sensitive = (reason,) if isinstance(reason, str) and reason else ()
+    _assert_sanitized_error(result, *sensitive)
+    assert not isinstance(result.get("report_html"), bytes)
+    # no local-mount read: the refused remote run never re-targets the host
+    assert not list(health_root.iterdir())
+
+
+def test_system_health_remote_truncated_fetch_is_refused(
+    reviewed_actions, host, health_root, remote_bridge
+):
+    _install_health_host_remote(
+        host,
+        fetch_envelope={
+            "status": "ok",
+            "text": MARKER + base64.b64encode(b'{"status": "ok"}').decode("ascii"),
+            "truncated": True,
+        },
+    )
+
+    result = _health_result(reviewed_actions)
+
+    _assert_sanitized_error(result)
+    assert not isinstance(result.get("report_html"), bytes)
+    assert not list(health_root.iterdir())
+
+
+@pytest.mark.parametrize(
+    "json_bytes",
+    [b"{broken", b"\x00pad"],
+    ids=["malformed-json", "nul-json"],
+)
+def test_system_health_remote_malformed_artifacts_fail_closed(
+    reviewed_actions, host, health_root, remote_bridge, json_bytes
+):
+    _install_health_host_remote(
+        host,
+        fetch_marker={
+            "status": "ok",
+            "json": base64.b64encode(json_bytes).decode("ascii"),
+            "html": base64.b64encode(VALID_REPORT_BYTES).decode("ascii"),
+        },
+    )
+
+    result = _health_result(reviewed_actions)
+
+    _assert_sanitized_error(result)
+    assert not isinstance(result.get("report_html"), bytes)
+    assert not list(health_root.iterdir())
+
+
+def test_system_health_remote_invalid_html_keeps_the_summary(
+    reviewed_actions, host, health_root, remote_bridge
+):
+    _install_health_host_remote(
+        host,
+        fetch_marker={
+            "status": "ok",
+            "json": base64.b64encode(VALID_HEALTH_BYTES).decode("ascii"),
+            "html": base64.b64encode(MALICIOUS_REPORT_BYTES).decode("ascii"),
+        },
+    )
+
+    result = _health_result(reviewed_actions)
+
+    assert result["status"] == "partial"
+    assert result["health"]["status"] == "fail"
+    assert result["health"]["score"] == 80
+    assert not isinstance(result.get("report_html"), bytes)
+    assert result["cleanup"]["status"] in {"removed", "failed"}

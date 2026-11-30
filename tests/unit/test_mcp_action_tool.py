@@ -56,8 +56,14 @@ def service_and_store(host_effects):
 
 def _assert_no_host_effects(host_effects):
     windows, office = host_effects
-    windows.assert_not_called()
     office.assert_not_called()
+    # The pre-action foreground probe (chat-UI restore) is the one permitted
+    # Windows host call in these unit flows; it raises here, so restore skips.
+    probe = {"command": service_mod._FOREGROUND_PROCESS_SCRIPT, "timeout": 10}
+    unexpected = [
+        call for call in windows.await_args_list if call.args[:2] != ("PowerShell", probe)
+    ]
+    assert not unexpected
 
 
 async def _draft(service, conversation_id="c1"):
@@ -82,6 +88,10 @@ async def test_default_printer_draft_stores_one_exact_proposal_without_host_effe
     assert out["action_id"] == "windows_default_printer"
     assert out["effect"] == EFFECT
     assert out["offer"] == OFFER
+    assert out["notice"] == (
+        "Please wait about 1-2 minutes and do not use the keyboard or mouse "
+        "while the automatic action is running\nuntil it is finished"
+    )
     assert out["expires_in_s"] == 900
     assert out["caveats"] == []
 
@@ -747,6 +757,10 @@ async def test_word_draft_discloses_scope_orientation_and_blank_document(
     assert out["status"] == "pending-confirmation"
     assert out["action_id"] == WORD_ACTION
     assert out["offer"] == OFFER
+    assert out["notice"] == (
+        "Please wait about 1-2 minutes and do not use the keyboard or mouse "
+        "while the automatic action is running\nuntil it is finished"
+    )
     effect = out["effect"]
     assert PRINTER in effect
     assert "long-edge" in effect
@@ -892,7 +906,13 @@ async def test_word_foreground_switch_revalidates_display_before_capture(
     first["foreground"] = False
     second = deepcopy(h.display.outcome)
     h.display.show_word_print = Mock(side_effect=[first, second])
-    app_switch = AsyncMock(return_value={"status": "ok"})
+
+    async def word_switch_only(name, arguments, conversation_id, audit, **kwargs):
+        if name == "App":
+            return {"status": "ok"}
+        return {"status": "error"}  # foreground probe: unknown → restore skipped
+
+    app_switch = AsyncMock(side_effect=word_switch_only)
     monkeypatch.setattr(service_mod, "call_tool", app_switch, raising=False)
     await _word_draft(h)
 
@@ -902,10 +922,228 @@ async def test_word_foreground_switch_revalidates_display_before_capture(
     assert out["display"]["status"] == "displayed"
     assert out["display"]["foreground"] is True
     assert out["screenshot"]["status"] == "captured"
-    app_switch.assert_awaited_once_with(
-        "App", {"mode": "switch", "name": "WINWORD.EXE"}, "c1", h.audit
-    )
+    app_calls = [c for c in app_switch.await_args_list if c.args[0] == "App"]
+    assert len(app_calls) == 1
+    assert app_calls[0].args[1] == {"mode": "switch", "name": "WINWORD.EXE"}
+    assert out["restore"] == {
+        "status": "skipped",
+        "reason": "The pre-action foreground window could not be identified.",
+    }
     assert h.display.show_word_print.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_word_confirm_switches_the_preaction_foreground_back_to_front(
+    word_harness, monkeypatch
+):
+    h = word_harness
+    h.display.outcome["blank_created"] = True
+    h.display.outcome["document_count"] = 1
+    calls = []
+
+    async def probe_and_switch(name, arguments, conversation_id, audit, **kwargs):
+        calls.append((name, dict(arguments)))
+        if name == "PowerShell":
+            marked = "MCP_ACTION_JSON:" + base64.b64encode(
+                json.dumps({"process": "msedge.exe"}).encode()
+            ).decode()
+            return {"status": "ok", "text": marked}
+        if name == "App":
+            return {"status": "ok"}
+        raise AssertionError(name)
+
+    monkeypatch.setattr(service_mod, "call_tool", probe_and_switch, raising=False)
+    assert (await _word_draft(h))["status"] == "pending-confirmation"
+
+    out = await _word_confirm(h)
+
+    assert out["status"] == "ok"
+    assert out["restore"] == {"status": "switched", "process": "msedge.exe"}
+    assert calls == [
+        ("PowerShell", {"command": service_mod._FOREGROUND_PROCESS_SCRIPT, "timeout": 10}),
+        ("App", {"mode": "switch", "name": "msedge.exe"}),
+    ]
+    assert isinstance(out["timing"]["restore_s"], float)
+
+
+@pytest.mark.asyncio
+async def test_word_confirm_restore_failure_is_honest_and_masks_nothing(
+    word_harness, monkeypatch
+):
+    h = word_harness
+
+    async def switch_fails(name, arguments, conversation_id, audit, **kwargs):
+        if name == "PowerShell":
+            marked = "MCP_ACTION_JSON:" + base64.b64encode(
+                json.dumps({"process": "msedge.exe"}).encode()
+            ).decode()
+            return {"status": "ok", "text": marked}
+        return {"status": "error", "reason": "switch unavailable"}
+
+    monkeypatch.setattr(service_mod, "call_tool", switch_fails, raising=False)
+    await _word_draft(h)
+
+    out = await _word_confirm(h)
+
+    assert out["status"] == "ok"
+    assert out["restore"] == {"status": "failed", "process": "msedge.exe"}
+    assert isinstance(out["timing"]["restore_s"], float)
+
+
+@pytest.mark.asyncio
+async def test_word_confirm_rejects_idle_sentinel_and_skips_restore(
+    word_harness, monkeypatch
+):
+    # bug no-bring-agi-chat-ui-to-front-of-desktop-screen: the production
+    # probe answered {"process":"Idle"} (PID-0 pseudo-process) and the doomed
+    # App switch burned 24 s hunting "Application Idle".
+    h = word_harness
+    probes = []
+
+    async def always_idle(name, arguments, conversation_id, audit, **kwargs):
+        probes.append(name)
+        if name == "PowerShell":
+            marked = "MCP_ACTION_JSON:" + base64.b64encode(
+                json.dumps({"process": "Idle"}).encode()
+            ).decode()
+            return {"status": "ok", "text": marked}
+        raise AssertionError(name)
+
+    monkeypatch.setattr(service_mod, "call_tool", always_idle, raising=False)
+    await _word_draft(h)
+
+    out = await _word_confirm(h)
+
+    assert out["status"] == "ok"
+    # pre-action probe + exactly one retry probe — both rejected, no App call
+    assert probes == ["PowerShell", "PowerShell"]
+    assert out["restore"] == {
+        "status": "skipped",
+        "reason": "The pre-action foreground window could not be identified.",
+    }
+
+
+@pytest.mark.asyncio
+async def test_word_confirm_retry_probe_recovers_the_chat_window(
+    word_harness, monkeypatch
+):
+    # Locked screen at pre-probe time, back at the desktop by restore time:
+    # the one fresh probe must recover and switch without a doomed call.
+    h = word_harness
+    idle = "MCP_ACTION_JSON:" + base64.b64encode(
+        json.dumps({"process": "Idle"}).encode()
+    ).decode()
+    browser = "MCP_ACTION_JSON:" + base64.b64encode(
+        json.dumps({"process": "msedge.exe"}).encode()
+    ).decode()
+    calls = []
+
+    async def probe_then_switch(name, arguments, conversation_id, audit, **kwargs):
+        calls.append((name, dict(arguments)))
+        if name == "PowerShell":
+            return {"status": "ok", "text": idle if len(calls) == 1 else browser}
+        if name == "App":
+            return {"status": "ok"}
+        raise AssertionError(name)
+
+    monkeypatch.setattr(service_mod, "call_tool", probe_then_switch, raising=False)
+    await _word_draft(h)
+
+    out = await _word_confirm(h)
+
+    assert out["status"] == "ok"
+    assert out["restore"] == {"status": "switched", "process": "msedge.exe"}
+    assert [name for name, _ in calls] == ["PowerShell", "PowerShell", "App"]
+    assert calls[2][1] == {"mode": "switch", "name": "msedge.exe"}
+    assert isinstance(out["timing"]["restore_s"], float)
+
+
+@pytest.mark.asyncio
+async def test_word_confirm_survives_unparseable_probe_response(
+    word_harness, monkeypatch
+):
+    # regression of the fix for no-bring-agi-chat-ui-to-front-of-desktop-screen:
+    # a garbage PowerShell response (CLIXML stream noise) crashed the whole
+    # action at the probe stage — no mutation, no settings page, no screenshot.
+    h = word_harness
+    probes = []
+
+    async def noisy_probe(name, arguments, conversation_id, audit, **kwargs):
+        probes.append(name)
+        if name == "PowerShell":
+            return {
+                "status": "ok",
+                "text": "#< CLIXML\r\n<Objs Version=\"1.1.0.1\" xmlns=\"…\">",
+            }
+        raise AssertionError(name)
+
+    monkeypatch.setattr(service_mod, "call_tool", noisy_probe, raising=False)
+    await _word_draft(h)
+
+    out = await _word_confirm(h)
+
+    assert out["status"] == "ok"
+    assert out["verification"] == "verified"
+    assert out["display"]["status"] == "displayed"
+    assert out["screenshot"]["status"] == "captured"
+    # pre-action probe + one retry probe, both unparseable -> skipped restore
+    assert probes == ["PowerShell", "PowerShell"]
+    assert out["restore"] == {
+        "status": "skipped",
+        "reason": "The pre-action foreground window could not be identified.",
+    }
+    # the script must never use a bare `return` — it poisons the tool session
+    assert "{ return }" not in service_mod._FOREGROUND_PROCESS_SCRIPT
+
+
+@pytest.mark.asyncio
+async def test_word_confirm_slow_switch_streams_answer_and_finishes_in_background(
+    word_harness, monkeypatch
+):
+    # bug mcp-action-of-set-default-printer-uat-very-slow: a minimized-window
+    # App switch measured 109.5 s and blocked the whole answer. Past its bound
+    # the switch must keep running (not cancelled) while the answer streams
+    # immediately with an honest `switching` status.
+    h = word_harness
+    app_done = asyncio.Event()
+    app_calls = []
+
+    async def slow_switch(name, arguments, conversation_id, audit, **kwargs):
+        app_calls.append((name, dict(arguments)))
+        if name == "PowerShell":
+            marked = "MCP_ACTION_JSON:" + base64.b64encode(
+                json.dumps({"process": "chrome.exe"}).encode()
+            ).decode()
+            return {"status": "ok", "text": marked}
+        if name == "App":
+            await asyncio.sleep(0.3)  # outlives the patched bound
+            app_done.set()
+            return {"status": "ok"}
+        raise AssertionError(name)
+
+    monkeypatch.setattr(service_mod, "call_tool", slow_switch, raising=False)
+    monkeypatch.setattr(service_mod, "_RESTORE_BOUND_S", 0.05)
+    assert (await _word_draft(h))["status"] == "pending-confirmation"
+
+    out = await _word_confirm(h)
+
+    assert out["status"] == "ok"
+    # the answer streamed before the switch finished — restore is cosmetic
+    assert not app_done.is_set()
+    assert out["restore"] == {
+        "status": "switching",
+        "process": "chrome.exe",
+        "note": (
+            "The window switch is still running and will finish "
+            "on its own; the answer is complete."
+        ),
+    }
+    assert isinstance(out["timing"]["restore_s"], float)
+    assert out["timing"]["restore_s"] < 0.3
+
+    # the shielded switch was not cancelled — it completes in the background
+    await asyncio.wait_for(app_done.wait(), timeout=2)
+    assert app_calls[-1] == ("App", {"mode": "switch", "name": "chrome.exe"})
 
 
 @pytest.mark.parametrize(
@@ -1053,6 +1291,7 @@ async def test_audit_contains_stage_outcomes_and_timings_without_sensitive_value
     row = h.audit.write_attempt.call_args_list[-1].kwargs
     assert row["outcome"] == (
         "word_printer_duplex:ok:verification=verified:display=displayed:screenshot=captured"
+        ":restore=skipped"
     )
     assert isinstance(row["timing"]["display_s"], (int, float))
     assert isinstance(row["timing"]["screenshot_s"], (int, float))
@@ -1077,6 +1316,7 @@ async def test_partial_display_audit_records_display_time_and_capture_skip(
     row = h.audit.write_attempt.call_args_list[-1].kwargs
     assert row["outcome"] == (
         "word_printer_duplex:partial:verification=verified:display=partial:screenshot=skipped-display-unverified"
+        ":restore=skipped"
     )
     assert isinstance(row["timing"]["display_s"], (int, float))
     assert row["timing"]["screenshot_s"] is None
@@ -1368,6 +1608,18 @@ async def test_health_confirm_returns_summary_published_report_display_and_scree
     assert "report_html" not in out
     assert out["report"]["html"] == HEALTH_REPORT_HTML
     assert out["report"]["host_path"] == r"C:\Users\Test\AppData\Local\Temp\selfcheck.html"
+    assert out["restore"] == {
+        "status": "skipped",
+        "reason": "The pre-action foreground window could not be identified.",
+    }
+    assert out["timing"]["restore_s"] == 0.0
+    # bug no-bring-agi-chat-ui-to-front-of-desktop-screen: the restore
+    # outcome must be visible in the append-only audit trail
+    mcp_rows = [k for k in h.audit.write_attempt.call_args_list
+                if k.kwargs.get("operation") == "mcp-action"
+                and k.kwargs.get("decision") == "executed"]
+    assert mcp_rows, "expected an executed mcp-action audit row"
+    assert all(":restore=skipped" in str(k.kwargs.get("outcome", "")) for k in mcp_rows)
     _assert_no_host_effects(h.host_effects)
 
 

@@ -16,7 +16,7 @@ Later task evidence is appended here as tasks complete.
 
 ## T015 — Host and display contract probe (PASS)
 
-- Staged script hash matched source: `1a7519d6b658261b5341cfb6ccd74e0cc76803ca9274c0885f3fffc686b7b14a` (historical simple script; current advanced script is `8045e5438e6c5fad3bacb12f468a4a3e9c8fc5840480e9e93948f5fac3f1ee5e`).
+- Staged script hash matched source: `1a7519d6b658261b5341cfb6ccd74e0cc76803ca9274c0885f3fffc686b7b14a` (historical simple script; current advanced script is `8045e5438e6c5fad3bacb12f468a4a3e9c8fc5840480e9e93948f5fac3f1ee5e` — superseded 2026-11-30 by the re-pin `7f24dc85…`, see the final section).
 - Host path `C:\ProgramData\agentic-rag\health\health-check.ps1` and report directory were writable; matching WSL path `/mnt/c/ProgramData/agentic-rag/health/reports` was readable.
 - One fixed read-only probe produced valid JSON (**9,591 bytes**) and self-contained HTML (**3,804 bytes**); JSON already exceeded the 4,000-character Windows-MCP text bound, confirming file transport is required.
 - Parsed payload: `status=ok`, `overall=WARN`, `score=75`, **9 checks**, reliability available.
@@ -151,3 +151,10 @@ Updated `AGENTS.md`, `ai-chat-landing/AGENTS.md`, `README.md`, `DEPLOY.md`, and 
 - Deployed sidecar has `_HEALTH_WAIT_NOTICE`; both live app exports contain `healthDraftNotice` and `System-Self-Check finished`.
 - Live owner test: full HTML report and reminder message found.
 - Focused tests: **177 passed**; MCP-Action/contract suite **581 passed**; Ruff and `git diff --check` clean.
+
+## Script re-pin, 31-day window, and remote path (2026-11-30)
+
+- The pinned `windows/health-check.ps1` was **re-minted**: SHA-256 **`7f24dc8542a2a91abd3c29f38caefa3f5c2b948e469aaff380c3c2cb6e2efbc0`** — this section supersedes the "current advanced script" note at the top and the 2026-11-23 pin recorded above (both historical). `-EventHours` default is now **744**: the event-log checks and the Reliability time-line cover one month (31 daily buckets; SVG date labels thin out past ~16 columns). Client machines staging the script must be re-copied on every script update (DEPLOY.md client-registration step 5).
+- The answer presents `%LOCALAPPDATA%\Temp\selfcheck.html` once as a **clickable link whose href is the temporary `/mcp-action/reports/{token}` URL** (owner request 2026-11-30) — never a `file://` href (react-markdown v10's default `urlTransform` blanks the scheme; browsers block `file://` from http(s) pages anyway; plain text only when no report was published). Bug record: `.specify/bugs/complete-report-is-not-clickable-link/`.
+- **Remote-client runs** (spec 053) are now supported: the wrapper executes on the session's machine and the report artifacts return through that client's own Windows-MCP bridge (fixed read-only fetch script, one marked JSON envelope, 1 MiB/artifact transport cap, bytes re-validated with the same JSON/HTML rules as local reads). Contract amendment: `contracts/host-health-script.md` §"Remote-client runs". Bug record: `.specify/bugs/the-health-check-ran-but-failed/` — spec-053 **SC-007 re-acceptance ×3 from `a301-11120` is PENDING** (the 2026-11-28 attestation was corrected as contradicted by the audit).
+- Affected suites this date: DSL **130 passed**; full unit/contract **1,595 passed**; frontend **342 passed**; both Dify twins republished by explicit ID; sidecar redeployed.

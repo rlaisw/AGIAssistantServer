@@ -50,13 +50,14 @@ Successful response:
   "status": "pending-confirmation",
   "action_id": "windows_default_printer",
   "effect": "Change your default printer to Microsoft Print to PDF, then open Windows printer settings to show the result.",
+  "notice": "Please wait about 1-2 minutes and do not use the keyboard or mouse while the automatic action is running\nuntil it is finished",
   "offer": "Do you want me to do it automatically for you?",
   "expires_in_s": 900,
   "caveats": []
 }
 ```
 
-Draft performs only read-only target validation. It does not change a setting, control/open an application, or capture a screenshot. The agent must provide its tailored manual steps and place the returned `offer` in the standalone final paragraph. The Word duplex effect also discloses printer-wide scope, orientation, and whether a blank unsaved document may be created solely to show Print Preview.
+Draft performs only read-only target validation. It does not change a setting, control/open an application, or capture a screenshot. The agent must provide its tailored manual steps and place the returned `offer` in the standalone final paragraph. Every draft also returns a `notice` — the hands-off wait reminder telling the user not to use the keyboard or mouse until the confirmed action finishes — which must be printed immediately above the offer. The Word duplex effect also discloses printer-wide scope, orientation, and whether a blank unsaved document may be created solely to show Print Preview.
 
 ## Confirm
 
@@ -91,13 +92,14 @@ Illustrative success result:
     "expires_in_s": 900,
     "usage": "Inline this temporary image once as ![Verification screenshot](<image_url>)."
   },
-  "timing": {"queue_wait_s": 0.0, "execution_s": 4.2, "total_s": 4.2, "display_s": 1.1, "screenshot_s": 0.4}
+  "restore": {"status": "switched", "process": "msedge"},
+  "timing": {"queue_wait_s": 0.0, "execution_s": 4.2, "total_s": 4.2, "display_s": 1.1, "screenshot_s": 0.4, "restore_s": 0.3}
 }
 ```
 
 The agent must report actual before/after values and separate verification/display/screenshot outcomes. It may inline `image_url` only when `screenshot.status == "captured"`; it must never invent an image or call a screenshot proof of the setting by itself.
 
-The audit `outcome` is `<action_id>:<status>:verification=<verification>:display=<display.status>:screenshot=<screenshot.status>` (or `<status>` when there is no action ID). `display_s` and `screenshot_s` are additive timing fields and are `null` when the corresponding stage was not attempted. `screenshot.capture_scope` is `foreground-window` when a relevant rectangle was captured or `full-display` when no valid rectangle was available or regional capture failed; `region_fallback` is `region-capture-failed` when the full-display fallback was used after a regional error. Audit never includes the screenshot URL/token/path or image bytes.
+The audit `outcome` is `<action_id>:<status>:verification=<verification>:display=<display.status>:screenshot=<screenshot.status>` (or `<status>` when there is no action ID). `display_s`, `screenshot_s`, and `restore_s` are additive timing fields and are `null`/`0.0` when the corresponding stage was not attempted. Before the mutation the pre-action foreground window's process name is probed (almost always the chat UI the confirmation came from); after the screenshot stage that window is switched back to front with the supported `App switch` so the answer is immediately visible. `restore.status` is `switched`, `failed`, or `skipped` (probe could not identify a window) and never masks the action result. The switch is a cosmetic stage with a ~5-second bound: past the bound the answer streams immediately with `restore.status` `switching` while the shielded switch keeps running in the background (its own windows-mcp-app audit row lands on completion; `restore_s` reports the time until the bound, not the full switch) — a minimized-window restore measured 109.5 s and must never block the answer. `screenshot.capture_scope` is `foreground-window` when a relevant rectangle was captured or `full-display` when no valid rectangle was available or regional capture failed; `region_fallback` is `region-capture-failed` when the full-display fallback was used after a regional error. Audit never includes the screenshot URL/token/path or image bytes.
 
 ## Cancel
 
