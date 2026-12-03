@@ -678,10 +678,10 @@
     "semantic_hash": "c02ac045b49ac1bec7bc8167539a4e2b"
   },
   ".specify/memory/constitution.md": {
-    "mtime": 1795504224.957806,
-    "seen": 1795694608.6216097,
-    "ast_hash": "6c7d1c60be172e1079e2db71b72cf3b1",
-    "semantic_hash": "6c7d1c60be172e1079e2db71b72cf3b1"
+    "mtime": 1796272061.1644764,
+    "seen": 1796277005.9123247,
+    "ast_hash": "04928763758bcc15b90db5a4cdd11444",
+    "semantic_hash": "04928763758bcc15b90db5a4cdd11444"
   },
   ".specify/templates/checklist-template.md": {
     "mtime": 1795521126.4837325,
@@ -714,10 +714,10 @@
     "semantic_hash": "b8ed482dd2103953e4f871e0ed12d4bd"
   },
   "README.md": {
-    "mtime": 1795856829.1740742,
-    "seen": 1795858822.4384131,
-    "ast_hash": "2a518b2e0f274353830e9dae2d0649ac",
-    "semantic_hash": "2a518b2e0f274353830e9dae2d0649ac"
+    "mtime": 1796272898.421286,
+    "seen": 1796277005.9123266,
+    "ast_hash": "0520b04f4064d0d2e2e59c4a6b29ef32",
+    "semantic_hash": "0520b04f4064d0d2e2e59c4a6b29ef32"
   },
   "dify/Chatflow Basic (AgenticRAG Agent).yml": {
     "mtime": 1795504225.0647147,
@@ -900,10 +900,10 @@
     "semantic_hash": "eba6943b2a2f6407162ae12e0218bdac"
   },
   "DEPLOY.md": {
-    "mtime": 1796018030.609785,
-    "seen": 1796019849.4363532,
-    "ast_hash": "c14d14b5dbf93fdcd0a8e873eae18b32",
-    "semantic_hash": "c14d14b5dbf93fdcd0a8e873eae18b32"
+    "mtime": 1796262130.156483,
+    "seen": 1796271824.8150566,
+    "ast_hash": "f3e4966e220fe6dfe67854c54289c82f",
+    "semantic_hash": "f3e4966e220fe6dfe67854c54289c82f"
   },
   "docs/NETWORK.md": {
     "mtime": 1795859827.5315523,
@@ -1122,10 +1122,10 @@
     "semantic_hash": "7e3332a78cec1722b4351c6bf52dfc51"
   },
   "AGENTS.md": {
-    "mtime": 1796020661.8821404,
-    "seen": 1796021756.1964111,
-    "ast_hash": "b431f9b21d1467e153d97af0ce98f3bf",
-    "semantic_hash": "b431f9b21d1467e153d97af0ce98f3bf"
+    "mtime": 1796262115.8164637,
+    "seen": 1796271824.8150544,
+    "ast_hash": "4aff6da26a0c14061f6a021418307435",
+    "semantic_hash": "4aff6da26a0c14061f6a021418307435"
   },
   "specs/003-web-search-scrape/tasks.md": {
     "mtime": 1795504225.1211343,
@@ -1392,10 +1392,10 @@
     "semantic_hash": "551d5824743c488ead680fa865c1c8f4"
   },
   "ai-chat-landing/app/page.tsx": {
-    "mtime": 1795584519.189591,
-    "seen": 1795694608.6203246,
-    "ast_hash": "e6f82d90b04e7daefb949f35f56c5e13",
-    "semantic_hash": "e6f82d90b04e7daefb949f35f56c5e13"
+    "mtime": 1796110897.4764557,
+    "seen": 1796271824.794598,
+    "ast_hash": "1507c40003c62f7cb952df3eb25f9097",
+    "semantic_hash": "1507c40003c62f7cb952df3eb25f9097"
   },
   "ai-chat-landing/components.json": {
     "mtime": 1795504224.9946861,
@@ -1662,10 +1662,10 @@
     "semantic_hash": "b96334a06e8ed397c4dbc3f8a0c7303f"
   },
   "ai-chat-landing/AGENTS.md": {
-    "mtime": 1796006184.3221393,
-    "seen": 1796007610.8281982,
-    "ast_hash": "5e770e860024075b7066ecbaeef19443",
-    "semantic_hash": "5e770e860024075b7066ecbaeef19443"
+    "mtime": 1796262110.3284585,
+    "seen": 1796271824.8150585,
+    "ast_hash": "c12272645398e280d88d046dc484ed59",
+    "semantic_hash": "c12272645398e280d88d046dc484ed59"
   },
   "ai-chat-landing/CLAUDE.md": {
     "mtime": 1795504224.973775,
@@ -1674,10 +1674,10 @@
     "semantic_hash": "5c27369b226fcf2be8a6cfe52224e767"
   },
   "ai-chat-landing/README.md": {
-    "mtime": 1795850643.6844141,
-    "seen": 1795858822.438454,
-    "ast_hash": "0f50f2118ae0b899aa0ec83103c3dd4c",
-    "semantic_hash": "0f50f2118ae0b899aa0ec83103c3dd4c"
+    "mtime": 1796272885.6092768,
+    "seen": 1796277005.912329,
+    "ast_hash": "a063df82984c6a72ca374dbac58b34d2",
+    "semantic_hash": "a063df82984c6a72ca374dbac58b34d2"
   },
   "ai-chat-landing/agent/skills/migrate-radix-to-base/SKILL.md": {
     "mtime": 1795504224.9760456,
@@ -1884,10 +1884,10 @@
     "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
   },
   "src/agentic_rag_mcp/deploy/__main__.py": {
-    "mtime": 1795504225.4129248,
-    "seen": 1795521593.345672,
-    "ast_hash": "06ad31639b72f4346116b4e36c32da91",
-    "semantic_hash": "06ad31639b72f4346116b4e36c32da91"
+    "mtime": 1796094375.3594093,
+    "seen": 1796096620.3909094,
+    "ast_hash": "22480eaf0176e85430a4189e562eb076",
+    "semantic_hash": "22480eaf0176e85430a4189e562eb076"
   },
   "src/agentic_rag_mcp/deploy/battery.py": {
     "mtime": 1795736376.9076529,
@@ -3120,10 +3120,10 @@
     "semantic_hash": "bd26199f7e6c3f5d1c0940550d6b84c9"
   },
   "dify/AGIAssistant/AGI_Assistant.yml": {
-    "mtime": 1796020594.834241,
-    "seen": 1796021756.1966505,
-    "ast_hash": "031f864ce606714b4deea244e07b8573",
-    "semantic_hash": "031f864ce606714b4deea244e07b8573"
+    "mtime": 1796112394.261436,
+    "seen": 1796271824.8150618,
+    "ast_hash": "096110730a1bdbc155b537d3d9d48aba",
+    "semantic_hash": "096110730a1bdbc155b537d3d9d48aba"
   },
   "specs/024-install-difyctl/checklists/requirements.md": {
     "mtime": 1795504225.145092,
@@ -6144,10 +6144,10 @@
     "semantic_hash": "f67eb6563c191e15403064afdd1e319b"
   },
   "src/agentic_rag_mcp/mcp_action/actions.py": {
-    "mtime": 1796010384.0659008,
-    "seen": 1796013579.240584,
-    "ast_hash": "8b3713e0b0576993af8c54e4a117433f",
-    "semantic_hash": "8b3713e0b0576993af8c54e4a117433f"
+    "mtime": 1796273955.3180885,
+    "seen": 1796277005.9119291,
+    "ast_hash": "0ae7db4f9bb86a1698ab75e41a75d316",
+    "semantic_hash": "0ae7db4f9bb86a1698ab75e41a75d316"
   },
   "src/agentic_rag_mcp/mcp_action/screenshots.py": {
     "mtime": 1795504225.4346864,
@@ -6156,10 +6156,10 @@
     "semantic_hash": "7527a01f941669106bfc7939d7b17b79"
   },
   "src/agentic_rag_mcp/mcp_action/service.py": {
-    "mtime": 1796020654.9301522,
-    "seen": 1796021756.195669,
-    "ast_hash": "a8e3c0d8284c17314ffdbeb8dce1fb95",
-    "semantic_hash": "a8e3c0d8284c17314ffdbeb8dce1fb95"
+    "mtime": 1796190978.6933231,
+    "seen": 1796271824.8069396,
+    "ast_hash": "e0f2b4ae36e3148280b1fc0d9134f1ce",
+    "semantic_hash": "e0f2b4ae36e3148280b1fc0d9134f1ce"
   },
   "src/agentic_rag_mcp/mcp_action/state.py": {
     "mtime": 1795789929.2440782,
@@ -6204,10 +6204,10 @@
     "semantic_hash": "21a0c0ef7e8f9f092c3c2d98100bdc1f"
   },
   "tests/unit/test_mcp_action_actions.py": {
-    "mtime": 1796010467.5899458,
-    "seen": 1796013579.2410548,
-    "ast_hash": "2b046e4225bf31ebe03189a949713541",
-    "semantic_hash": "2b046e4225bf31ebe03189a949713541"
+    "mtime": 1796273971.4220974,
+    "seen": 1796277005.9122047,
+    "ast_hash": "600af97b361b0ce8f8209fbddabe1afd",
+    "semantic_hash": "600af97b361b0ce8f8209fbddabe1afd"
   },
   "tests/unit/test_mcp_action_concurrency.py": {
     "mtime": 1795918163.5557575,
@@ -6234,10 +6234,10 @@
     "semantic_hash": "e530a6222fd9cb4ae50bc5c271feae05"
   },
   "tests/unit/test_mcp_action_tool.py": {
-    "mtime": 1796002654.3137498,
-    "seen": 1796004424.268526,
-    "ast_hash": "e8a969e43fbcb6eacf0b046627fbb517",
-    "semantic_hash": "e8a969e43fbcb6eacf0b046627fbb517"
+    "mtime": 1796191086.030549,
+    "seen": 1796271824.813849,
+    "ast_hash": "2ab770e8b7f8318ddceff27b7e17de1a",
+    "semantic_hash": "2ab770e8b7f8318ddceff27b7e17de1a"
   },
   "specs/047-mcp-action/checklists/requirements.md": {
     "mtime": 1795504225.3854766,
@@ -6342,10 +6342,10 @@
     "semantic_hash": "97d31693bec895d4f084c515533452d2"
   },
   "src/agentic_rag_mcp/deploy/host_assets.py": {
-    "mtime": 1795504225.4129248,
-    "seen": 1795521593.3456802,
-    "ast_hash": "6859734c9563be4d95a0c75f54811f67",
-    "semantic_hash": "6859734c9563be4d95a0c75f54811f67"
+    "mtime": 1796105580.6546342,
+    "seen": 1796271824.8053782,
+    "ast_hash": "ebf475f8ddae7d940a4feb5eff8ed2de",
+    "semantic_hash": "ebf475f8ddae7d940a4feb5eff8ed2de"
   },
   "src/agentic_rag_mcp/mcp_action/health.py": {
     "mtime": 1796017913.3497598,
@@ -6432,10 +6432,10 @@
     "semantic_hash": "709a73c65933e504c55ce957c357680b"
   },
   "specs/048-system-health-check/data-model.md": {
-    "mtime": 1795504225.4007251,
-    "seen": 1795521593.3460765,
-    "ast_hash": "52b5ed4eedfb3fc7dc81d6d84a285db6",
-    "semantic_hash": "52b5ed4eedfb3fc7dc81d6d84a285db6"
+    "mtime": 1796027388.6563385,
+    "seen": 1796096620.3925228,
+    "ast_hash": "f0b6af1a245910b9ab2db76e7e9ef45c",
+    "semantic_hash": "f0b6af1a245910b9ab2db76e7e9ef45c"
   },
   "specs/048-system-health-check/plan.md": {
     "mtime": 1795504225.4007251,
@@ -6456,10 +6456,10 @@
     "semantic_hash": "49d03d52b9efc3b0e69b15dfeb08b351"
   },
   "specs/048-system-health-check/spec.md": {
-    "mtime": 1795525710.6458812,
-    "seen": 1795578873.2582111,
-    "ast_hash": "fe08fc543465d91cc1802d475c677019",
-    "semantic_hash": "fe08fc543465d91cc1802d475c677019"
+    "mtime": 1796027388.6523385,
+    "seen": 1796096620.392528,
+    "ast_hash": "fa18e3891db4d3fef142f15f97a5c6e5",
+    "semantic_hash": "fa18e3891db4d3fef142f15f97a5c6e5"
   },
   "specs/048-system-health-check/tasks.md": {
     "mtime": 1795504225.4007251,
@@ -6468,10 +6468,10 @@
     "semantic_hash": "b41e9507e5abb0f36fd566ec6279d5ca"
   },
   "specs/048-system-health-check/test-report.md": {
-    "mtime": 1795504225.4007251,
-    "seen": 1795521593.3460839,
-    "ast_hash": "357bf0ebf61fd495238e714716edd64c",
-    "semantic_hash": "357bf0ebf61fd495238e714716edd64c"
+    "mtime": 1796027412.0923262,
+    "seen": 1796096620.3925307,
+    "ast_hash": "1557afb942376c1fe39c56044ff35f05",
+    "semantic_hash": "1557afb942376c1fe39c56044ff35f05"
   },
   "tests/fixtures/system_health/malicious_report.html": {
     "mtime": 1795504225.4907415,
@@ -7404,10 +7404,10 @@
     "semantic_hash": "db00565f5ed5af05dd427c012111a36c"
   },
   "src/agentic_rag_mcp/remote_clients.py": {
-    "mtime": 1795843343.9795377,
-    "seen": 1795849523.7276983,
-    "ast_hash": "a57d2243e11564efbe031623688dbcd4",
-    "semantic_hash": "a57d2243e11564efbe031623688dbcd4"
+    "mtime": 1796203135.4781172,
+    "seen": 1796271824.8074727,
+    "ast_hash": "3c8ab29d00e4bf98602e7dec18769a3e",
+    "semantic_hash": "3c8ab29d00e4bf98602e7dec18769a3e"
   },
   "tests/integration/test_remote_callback_transport.py": {
     "mtime": 1795791280.2846496,
@@ -7416,10 +7416,10 @@
     "semantic_hash": "0dc204b7f67f54616478e4b4ae9de201"
   },
   "tests/unit/test_remote_clients.py": {
-    "mtime": 1795843395.5235693,
-    "seen": 1795849523.7325778,
-    "ast_hash": "5bf32b9c29a0c17f61142841a8da3bc9",
-    "semantic_hash": "5bf32b9c29a0c17f61142841a8da3bc9"
+    "mtime": 1796202391.6184094,
+    "seen": 1796271824.8144054,
+    "ast_hash": "a68a826ec211e6cd2cfcc05f845e3716",
+    "semantic_hash": "a68a826ec211e6cd2cfcc05f845e3716"
   },
   "tests/unit/test_remote_transport.py": {
     "mtime": 1795855746.0825546,
@@ -7482,10 +7482,10 @@
     "semantic_hash": "0b9485475dc0fcabb623917023f1ed1b"
   },
   "specs/053-remote-client-callback/spec.md": {
-    "mtime": 1795859768.0875797,
-    "seen": 1795861028.5365243,
-    "ast_hash": "a4bd8ed5cbf1a9f2284e00e01aa0565b",
-    "semantic_hash": "a4bd8ed5cbf1a9f2284e00e01aa0565b"
+    "mtime": 1796202428.3783822,
+    "seen": 1796271824.8150654,
+    "ast_hash": "768c6a090179b6eabc03e721155b1453",
+    "semantic_hash": "768c6a090179b6eabc03e721155b1453"
   },
   ".specify/bugs/no-open-microsoft-word/test.md": {
     "mtime": 1795844286.8799412,
@@ -7660,5 +7660,431 @@
     "seen": 1796025238.9737883,
     "ast_hash": "c61efb490033a0919bcfd25262672ac1",
     "semantic_hash": "c61efb490033a0919bcfd25262672ac1"
+  },
+  "ai-chat-landing/app/api/client-app/install.ps1/route.test.ts": {
+    "mtime": 1796094536.3714702,
+    "seen": 1796096620.3905172,
+    "ast_hash": "1f550db03a8bda755a45ff0e13bea4c8",
+    "semantic_hash": "1f550db03a8bda755a45ff0e13bea4c8"
+  },
+  "ai-chat-landing/app/api/client-app/install.ps1/route.ts": {
+    "mtime": 1796094525.611467,
+    "seen": 1796096620.39052,
+    "ast_hash": "698b3ee2310177422a8aec54fe4ced8c",
+    "semantic_hash": "698b3ee2310177422a8aec54fe4ced8c"
+  },
+  "ai-chat-landing/scripts/client-install-check.mjs": {
+    "mtime": 1796094592.7594938,
+    "seen": 1796096620.3907893,
+    "ast_hash": "88a35b8e01396c6649ac620fdca581bd",
+    "semantic_hash": "88a35b8e01396c6649ac620fdca581bd"
+  },
+  "tests/contract/test_client_installer_contract.py": {
+    "mtime": 1796105642.43876,
+    "seen": 1796271824.810824,
+    "ast_hash": "53f19d77f23747961c2b07e24370a4c5",
+    "semantic_hash": "53f19d77f23747961c2b07e24370a4c5"
+  },
+  "tests/unit/test_client_installer_script.py": {
+    "mtime": 1796108620.4873288,
+    "seen": 1796271824.812528,
+    "ast_hash": "e0bbb91c98d080a822b0c9aaffe008b6",
+    "semantic_hash": "e0bbb91c98d080a822b0c9aaffe008b6"
+  },
+  "windows/client-install.ps1": {
+    "mtime": 1796188715.9021282,
+    "seen": 1796271824.8149805,
+    "ast_hash": "01c696347c164005336eed8519386503",
+    "semantic_hash": "01c696347c164005336eed8519386503"
+  },
+  "specs/054-client-app-installer/checklists/requirements.md": {
+    "mtime": 1796104083.0566285,
+    "seen": 1796277005.9123304,
+    "ast_hash": "5cf0d9c223ef4c0c56627a7c6b0024ca",
+    "semantic_hash": "5cf0d9c223ef4c0c56627a7c6b0024ca"
+  },
+  "specs/054-client-app-installer/contracts/download-route.md": {
+    "mtime": 1796111036.8445578,
+    "seen": 1796271824.8150673,
+    "ast_hash": "24eb20074c41980086809fd8543f10be",
+    "semantic_hash": "24eb20074c41980086809fd8543f10be"
+  },
+  "specs/054-client-app-installer/contracts/installer-artifact.md": {
+    "mtime": 1796090222.5592816,
+    "seen": 1796096620.39261,
+    "ast_hash": "fe87e6e2ea2146dcadf97f854dafb2e8",
+    "semantic_hash": "fe87e6e2ea2146dcadf97f854dafb2e8"
+  },
+  "specs/054-client-app-installer/contracts/installer-pins.md": {
+    "mtime": 1796090231.427302,
+    "seen": 1796096620.392611,
+    "ast_hash": "693c6e5eb9dc408457f06fce72fda6c5",
+    "semantic_hash": "693c6e5eb9dc408457f06fce72fda6c5"
+  },
+  "specs/054-client-app-installer/data-model.md": {
+    "mtime": 1796090210.8918781,
+    "seen": 1796096620.3926125,
+    "ast_hash": "943122b8688f1c41c23436cfa052138e",
+    "semantic_hash": "943122b8688f1c41c23436cfa052138e"
+  },
+  "specs/054-client-app-installer/plan.md": {
+    "mtime": 1796090285.631391,
+    "seen": 1796096620.3926136,
+    "ast_hash": "89abeb78f7571959a903b73539eb6544",
+    "semantic_hash": "89abeb78f7571959a903b73539eb6544"
+  },
+  "specs/054-client-app-installer/quickstart.md": {
+    "mtime": 1796090252.9740267,
+    "seen": 1796096620.3926146,
+    "ast_hash": "31a1e36669bedd152d4f37aed573a786",
+    "semantic_hash": "31a1e36669bedd152d4f37aed573a786"
+  },
+  "specs/054-client-app-installer/research.md": {
+    "mtime": 1796090195.5672197,
+    "seen": 1796096620.3926158,
+    "ast_hash": "94148b38589e379d7e882f272d3083b5",
+    "semantic_hash": "94148b38589e379d7e882f272d3083b5"
+  },
+  "specs/054-client-app-installer/spec.md": {
+    "mtime": 1796104005.6006029,
+    "seen": 1796271824.8150702,
+    "ast_hash": "12939768c6eb42e696b0b68d9e5c861d",
+    "semantic_hash": "12939768c6eb42e696b0b68d9e5c861d"
+  },
+  "specs/054-client-app-installer/tasks.md": {
+    "mtime": 1796107579.5460389,
+    "seen": 1796277005.9123328,
+    "ast_hash": "bf28cfaaaf6a291ae766209b5920747f",
+    "semantic_hash": "bf28cfaaaf6a291ae766209b5920747f"
+  },
+  "ai-chat-landing/scripts/install-client-check.mjs": {
+    "mtime": 1796110969.66451,
+    "seen": 1796271824.8002315,
+    "ast_hash": "404479d0be65197d2dc6ddb24801ca41",
+    "semantic_hash": "404479d0be65197d2dc6ddb24801ca41"
+  },
+  "specs/055-install-client-icon/checklists/requirements.md": {
+    "mtime": 1796100915.9333718,
+    "seen": 1796101912.7120416,
+    "ast_hash": "fc71527aa12f1180a610cb2f7172673f",
+    "semantic_hash": "fc71527aa12f1180a610cb2f7172673f"
+  },
+  "specs/055-install-client-icon/contracts/header-button.md": {
+    "mtime": 1796111065.2420154,
+    "seen": 1796271824.8150723,
+    "ast_hash": "9d19b1dabcefcee38ccf0234bba8ba00",
+    "semantic_hash": "9d19b1dabcefcee38ccf0234bba8ba00"
+  },
+  "specs/055-install-client-icon/data-model.md": {
+    "mtime": 1796101002.5935025,
+    "seen": 1796101912.71205,
+    "ast_hash": "1c2536651d5057387f544855d83f1b46",
+    "semantic_hash": "1c2536651d5057387f544855d83f1b46"
+  },
+  "specs/055-install-client-icon/plan.md": {
+    "mtime": 1796101057.4175794,
+    "seen": 1796101912.712052,
+    "ast_hash": "c13dbafe19cc6488a2f606b012432e4c",
+    "semantic_hash": "c13dbafe19cc6488a2f606b012432e4c"
+  },
+  "specs/055-install-client-icon/quickstart.md": {
+    "mtime": 1796101040.9175594,
+    "seen": 1796101912.7120543,
+    "ast_hash": "9e507cf4ee33d56a1942e5ab686edaf4",
+    "semantic_hash": "9e507cf4ee33d56a1942e5ab686edaf4"
+  },
+  "specs/055-install-client-icon/research.md": {
+    "mtime": 1796100991.089484,
+    "seen": 1796101912.7120574,
+    "ast_hash": "92ebed910014ebbb8e41eaaf195f3f37",
+    "semantic_hash": "92ebed910014ebbb8e41eaaf195f3f37"
+  },
+  "specs/055-install-client-icon/spec.md": {
+    "mtime": 1796100891.5936399,
+    "seen": 1796101912.71206,
+    "ast_hash": "cc9619064dc0eb2e40ab846a0ddf1195",
+    "semantic_hash": "cc9619064dc0eb2e40ab846a0ddf1195"
+  },
+  "specs/055-install-client-icon/tasks.md": {
+    "mtime": 1796102626.945987,
+    "seen": 1796277005.9123347,
+    "ast_hash": "3cdfd67ef862f44b992038f7488ed5a0",
+    "semantic_hash": "3cdfd67ef862f44b992038f7488ed5a0"
+  },
+  "ai-chat-landing/app/api/client-app/install-agi-client.cmd/route.test.ts": {
+    "mtime": 1796110626.8962567,
+    "seen": 1796271824.7934341,
+    "ast_hash": "029e1e2e7875675f1b96c6b3eb38611a",
+    "semantic_hash": "029e1e2e7875675f1b96c6b3eb38611a"
+  },
+  "ai-chat-landing/app/api/client-app/install-agi-client.cmd/route.ts": {
+    "mtime": 1796110650.8291006,
+    "seen": 1796271824.793437,
+    "ast_hash": "ebca744565f14ce95b0658a0b5193e4a",
+    "semantic_hash": "ebca744565f14ce95b0658a0b5193e4a"
+  },
+  "ai-chat-landing/app/api/fleet/registration/[ip]/route.ts": {
+    "mtime": 1796261610.4278374,
+    "seen": 1796271824.7939205,
+    "ast_hash": "b22dc01f87b7dc39d6483b8b7b2705d3",
+    "semantic_hash": "b22dc01f87b7dc39d6483b8b7b2705d3"
+  },
+  "ai-chat-landing/app/api/fleet/registration/route.test.ts": {
+    "mtime": 1796263082.562531,
+    "seen": 1796271824.7939234,
+    "ast_hash": "3138c9b99e3b47b5b315cccfbbbb28e3",
+    "semantic_hash": "3138c9b99e3b47b5b315cccfbbbb28e3"
+  },
+  "ai-chat-landing/app/api/fleet/registration/route.ts": {
+    "mtime": 1796263104.826634,
+    "seen": 1796271824.7939255,
+    "ast_hash": "268c7eccee96bc18602a5dd7720972cb",
+    "semantic_hash": "268c7eccee96bc18602a5dd7720972cb"
+  },
+  "ai-chat-landing/app/fleet/registration/fleet-registration-client.tsx": {
+    "mtime": 1796262209.9246244,
+    "seen": 1796271824.7943482,
+    "ast_hash": "dc372583fe08ba082fb73731784a8aca",
+    "semantic_hash": "dc372583fe08ba082fb73731784a8aca"
+  },
+  "ai-chat-landing/app/fleet/registration/page.tsx": {
+    "mtime": 1796261940.568287,
+    "seen": 1796271824.794351,
+    "ast_hash": "1d81d807f04ad5003663e1a1df2c8d95",
+    "semantic_hash": "1d81d807f04ad5003663e1a1df2c8d95"
+  },
+  "ai-chat-landing/lib/auth/operators.test.ts": {
+    "mtime": 1796260303.9136977,
+    "seen": 1796271824.796232,
+    "ast_hash": "7445ace75dd05143a81f53e8ff235cac",
+    "semantic_hash": "7445ace75dd05143a81f53e8ff235cac"
+  },
+  "ai-chat-landing/lib/auth/operators.ts": {
+    "mtime": 1796204729.029458,
+    "seen": 1796271824.7962337,
+    "ast_hash": "be2d616c6b26f7b7c0342c55660ae328",
+    "semantic_hash": "be2d616c6b26f7b7c0342c55660ae328"
+  },
+  "ai-chat-landing/lib/fleet/env.ts": {
+    "mtime": 1796261899.2522256,
+    "seen": 1796271824.7971473,
+    "ast_hash": "b0d74cc10ee6e3b058d6aca1bf147833",
+    "semantic_hash": "b0d74cc10ee6e3b058d6aca1bf147833"
+  },
+  "ai-chat-landing/lib/fleet/guard.ts": {
+    "mtime": 1796261580.3637702,
+    "seen": 1796271824.7971501,
+    "ast_hash": "b5aa16521ea461d519ac6a66dd47958c",
+    "semantic_hash": "b5aa16521ea461d519ac6a66dd47958c"
+  },
+  "ai-chat-landing/lib/fleet/probe.test.ts": {
+    "mtime": 1796261407.8115225,
+    "seen": 1796271824.7971525,
+    "ast_hash": "e50fb23f1b9a9fb056398a491a0059df",
+    "semantic_hash": "e50fb23f1b9a9fb056398a491a0059df"
+  },
+  "ai-chat-landing/lib/fleet/probe.ts": {
+    "mtime": 1796261417.827547,
+    "seen": 1796271824.7971554,
+    "ast_hash": "94e5745d060cad76864deb22e6b085ca",
+    "semantic_hash": "94e5745d060cad76864deb22e6b085ca"
+  },
+  "ai-chat-landing/lib/fleet/snippet.test.ts": {
+    "mtime": 1796261983.612335,
+    "seen": 1796271824.7971566,
+    "ast_hash": "a6845307e81c7a40c302775f1beeba8a",
+    "semantic_hash": "a6845307e81c7a40c302775f1beeba8a"
+  },
+  "ai-chat-landing/lib/fleet/snippet.ts": {
+    "mtime": 1796261140.962562,
+    "seen": 1796271824.797159,
+    "ast_hash": "5146f5173142ecb0c03450cc71b54468",
+    "semantic_hash": "5146f5173142ecb0c03450cc71b54468"
+  },
+  "ai-chat-landing/lib/fleet/writer.test.ts": {
+    "mtime": 1796262209.9246244,
+    "seen": 1796271824.797161,
+    "ast_hash": "08536e5eac393de6935ec25c7eedc877",
+    "semantic_hash": "08536e5eac393de6935ec25c7eedc877"
+  },
+  "ai-chat-landing/lib/fleet/writer.ts": {
+    "mtime": 1796263101.702613,
+    "seen": 1796271824.797163,
+    "ast_hash": "e4711b0c0d1fc47e39be0b41d6568841",
+    "semantic_hash": "e4711b0c0d1fc47e39be0b41d6568841"
+  },
+  "ai-chat-landing/scripts/fleet-registration-check.mjs": {
+    "mtime": 1796262209.9246244,
+    "seen": 1796271824.8001273,
+    "ast_hash": "2c19cc3890d5fc5c4dd8dc71c07bee77",
+    "semantic_hash": "2c19cc3890d5fc5c4dd8dc71c07bee77"
+  },
+  "tests/contract/test_client_launcher_contract.py": {
+    "mtime": 1796110865.7484288,
+    "seen": 1796271824.8108287,
+    "ast_hash": "76bf401ad0226ae0410e8925a38fade4",
+    "semantic_hash": "76bf401ad0226ae0410e8925a38fade4"
+  },
+  "tests/contract/test_fleet_registration_contract.py": {
+    "mtime": 1796262023.7604003,
+    "seen": 1796271824.8108993,
+    "ast_hash": "f9aa3c598698e27cc98bceeb0c0e579d",
+    "semantic_hash": "f9aa3c598698e27cc98bceeb0c0e579d"
+  },
+  ".specify/bugs/new-register-user-cannot-change-default-printer/assessment.md": {
+    "mtime": 1796190669.507397,
+    "seen": 1796271824.8150432,
+    "ast_hash": "b194e32f3cbdef9146633555dcc58e14",
+    "semantic_hash": "b194e32f3cbdef9146633555dcc58e14"
+  },
+  ".specify/bugs/new-register-user-cannot-change-default-printer/fix.md": {
+    "mtime": 1796192537.2873945,
+    "seen": 1796271824.815046,
+    "ast_hash": "d72fcb83fd6d2d57ef325994ce32d2e3",
+    "semantic_hash": "d72fcb83fd6d2d57ef325994ce32d2e3"
+  },
+  ".specify/bugs/new-register-user-cannot-change-default-printer/test.md": {
+    "mtime": 1796192699.8240435,
+    "seen": 1796271824.815048,
+    "ast_hash": "6238a5c8c0abfb169d23de06bbc0c6be",
+    "semantic_hash": "6238a5c8c0abfb169d23de06bbc0c6be"
+  },
+  ".specify/bugs/the-excel-window-was-not-brought-to-the-foreground/assessment.md": {
+    "mtime": 1796188484.5189984,
+    "seen": 1796271824.8150496,
+    "ast_hash": "17b2ac7601b118850843c99529221855",
+    "semantic_hash": "17b2ac7601b118850843c99529221855"
+  },
+  ".specify/bugs/the-excel-window-was-not-brought-to-the-foreground/fix.md": {
+    "mtime": 1796189256.5358052,
+    "seen": 1796271824.8150516,
+    "ast_hash": "6cb667f9ae066c8f4d3a4e5f683eabee",
+    "semantic_hash": "6cb667f9ae066c8f4d3a4e5f683eabee"
+  },
+  "specs/056-cmd-launcher/checklists/requirements.md": {
+    "mtime": 1796110127.5398333,
+    "seen": 1796271824.8150742,
+    "ast_hash": "7da581e9cb8a2edbc81ca2c32c8c3b17",
+    "semantic_hash": "7da581e9cb8a2edbc81ca2c32c8c3b17"
+  },
+  "specs/056-cmd-launcher/contracts/launcher-artifact.md": {
+    "mtime": 1796110330.2760189,
+    "seen": 1796271824.815076,
+    "ast_hash": "2498b97bca32866f266e834facd9cf93",
+    "semantic_hash": "2498b97bca32866f266e834facd9cf93"
+  },
+  "specs/056-cmd-launcher/contracts/launcher-route.md": {
+    "mtime": 1796110339.7320268,
+    "seen": 1796271824.8150775,
+    "ast_hash": "e74458440417643d98c0f9402dd12c2a",
+    "semantic_hash": "e74458440417643d98c0f9402dd12c2a"
+  },
+  "specs/056-cmd-launcher/data-model.md": {
+    "mtime": 1796110316.9886732,
+    "seen": 1796271824.8150792,
+    "ast_hash": "b588b70c420b429a9c917af2dfc53188",
+    "semantic_hash": "b588b70c420b429a9c917af2dfc53188"
+  },
+  "specs/056-cmd-launcher/plan.md": {
+    "mtime": 1796110373.261413,
+    "seen": 1796271824.815084,
+    "ast_hash": "a913269bdcb735549f1ed0cb72f513b5",
+    "semantic_hash": "a913269bdcb735549f1ed0cb72f513b5"
+  },
+  "specs/056-cmd-launcher/quickstart.md": {
+    "mtime": 1796111075.3285856,
+    "seen": 1796271824.8150856,
+    "ast_hash": "37381d699690f265804c53986dbf4eef",
+    "semantic_hash": "37381d699690f265804c53986dbf4eef"
+  },
+  "specs/056-cmd-launcher/research.md": {
+    "mtime": 1796110304.0680034,
+    "seen": 1796271824.815087,
+    "ast_hash": "a5d6b0e197100ce79dbb0e982ccfe853",
+    "semantic_hash": "a5d6b0e197100ce79dbb0e982ccfe853"
+  },
+  "specs/056-cmd-launcher/spec.md": {
+    "mtime": 1796110100.5398288,
+    "seen": 1796271824.815089,
+    "ast_hash": "d83b3b5b70763f5045e908a913bdca64",
+    "semantic_hash": "d83b3b5b70763f5045e908a913bdca64"
+  },
+  "specs/056-cmd-launcher/tasks.md": {
+    "mtime": 1796112875.7448025,
+    "seen": 1796271824.81509,
+    "ast_hash": "c33393a7648e4ee9b82424c3f488da85",
+    "semantic_hash": "c33393a7648e4ee9b82424c3f488da85"
+  },
+  "specs/057-operator-fleet-registration/checklists/requirements.md": {
+    "mtime": 1796201417.0156875,
+    "seen": 1796271824.8150916,
+    "ast_hash": "16fe5b15cea9d1fdbe0c4ab4e6f9c869",
+    "semantic_hash": "16fe5b15cea9d1fdbe0c4ab4e6f9c869"
+  },
+  "specs/057-operator-fleet-registration/contracts/fleet-registration-api.md": {
+    "mtime": 1796269982.1704063,
+    "seen": 1796271824.8150933,
+    "ast_hash": "66a8a750841ae889174c5065d70b0a4f",
+    "semantic_hash": "66a8a750841ae889174c5065d70b0a4f"
+  },
+  "specs/057-operator-fleet-registration/data-model.md": {
+    "mtime": 1796263116.223613,
+    "seen": 1796271824.8150942,
+    "ast_hash": "91f99c13fa57383018802edd65174525",
+    "semantic_hash": "91f99c13fa57383018802edd65174525"
+  },
+  "specs/057-operator-fleet-registration/plan.md": {
+    "mtime": 1796201733.5711071,
+    "seen": 1796271824.815096,
+    "ast_hash": "fefce19ceaf6988c1a05173307c6f4be",
+    "semantic_hash": "fefce19ceaf6988c1a05173307c6f4be"
+  },
+  "specs/057-operator-fleet-registration/quickstart.md": {
+    "mtime": 1796201703.7627087,
+    "seen": 1796271824.8150976,
+    "ast_hash": "223894c7e10d652d5d435a10fdbb671a",
+    "semantic_hash": "223894c7e10d652d5d435a10fdbb671a"
+  },
+  "specs/057-operator-fleet-registration/research.md": {
+    "mtime": 1796272061.1524763,
+    "seen": 1796277005.9123368,
+    "ast_hash": "8dc9ce4b5e6895d3e7d00b4fdb917098",
+    "semantic_hash": "8dc9ce4b5e6895d3e7d00b4fdb917098"
+  },
+  "specs/057-operator-fleet-registration/spec.md": {
+    "mtime": 1796272061.2244763,
+    "seen": 1796277005.9123385,
+    "ast_hash": "1bf3932aa49a569af2d0ed9c12a69176",
+    "semantic_hash": "1bf3932aa49a569af2d0ed9c12a69176"
+  },
+  "specs/057-operator-fleet-registration/tasks.md": {
+    "mtime": 1796269997.3909538,
+    "seen": 1796271824.8151026,
+    "ast_hash": "41164f22181fbb6fef5e613ba406ffbf",
+    "semantic_hash": "41164f22181fbb6fef5e613ba406ffbf"
+  },
+  ".specify/bugs/the-excel-window-was-not-brought-to-the-foreground/test.md": {
+    "mtime": 1796189464.984425,
+    "seen": 1796277005.9123163,
+    "ast_hash": "dd0117d58be57937b2f77a19667dc2a6",
+    "semantic_hash": "dd0117d58be57937b2f77a19667dc2a6"
+  },
+  ".specify/bugs/windows-printer-validation-failed-or-returned-malformed-structured-output/assessment.md": {
+    "mtime": 1796273830.0819683,
+    "seen": 1796277005.9123187,
+    "ast_hash": "ae1870cb382c3abaff7998a1871f1220",
+    "semantic_hash": "ae1870cb382c3abaff7998a1871f1220"
+  },
+  ".specify/bugs/windows-printer-validation-failed-or-returned-malformed-structured-output/fix.md": {
+    "mtime": 1796274437.3664134,
+    "seen": 1796277005.9123206,
+    "ast_hash": "a95c1befc5167feafc0a650c1cf36dd9",
+    "semantic_hash": "a95c1befc5167feafc0a650c1cf36dd9"
+  },
+  ".specify/bugs/windows-printer-validation-failed-or-returned-malformed-structured-output/test.md": {
+    "mtime": 1796275027.258768,
+    "seen": 1796277005.912322,
+    "ast_hash": "24643ec617e9412e51bc9fc4b6ea3cc6",
+    "semantic_hash": "24643ec617e9412e51bc9fc4b6ea3cc6"
   }
 }

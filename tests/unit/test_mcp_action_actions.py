@@ -281,6 +281,58 @@ def test_validation_retries_one_transient_read_error_without_touching_execution(
     assert host.call_count == 1
 
 
+def test_validation_error_names_the_windows_mcp_lane_recovery_hint(
+    reviewed_actions, host
+):
+    """The draft-time validation failure must be self-diagnosing: the
+    recurring lane-outage class (spec 040 / bug
+    new-register-user-cannot-change-default-printer) carries its sanitized
+    recovery hint, not the bare generic string."""
+    host.return_value = {
+        "status": "error",
+        "reason": (
+            "error:windows-mcp-lane-unavailable — the Windows-MCP service "
+            "(http://172.17.0.1:18800) is unreachable (ConnectionRefusedError)"
+        ),
+    }
+
+    result = _run(reviewed_actions.validate_default_printer("Microsoft Print to PDF"))
+
+    _assert_sanitized_error(result)
+    assert "windows-mcp-lane-unavailable" in result["reason"]
+    assert "schtasks /run /tn windows-mcp-server" in result["reason"]
+    assert host.call_count == 2
+
+
+def test_validation_error_distinguishes_missing_marker_from_malformed_payload(
+    reviewed_actions, host
+):
+    host.return_value = {
+        "status": "ok",
+        "tool": "PowerShell",
+        "text": "output without any structured marker",
+        "truncated": False,
+    }
+
+    result = _run(reviewed_actions.validate_default_printer("Printer"))
+
+    _assert_sanitized_error(result)
+    assert "structured marker missing" in result["reason"]
+
+    host.return_value = {
+        "status": "ok",
+        "tool": "PowerShell",
+        "text": MARKER + "not!!valid-base64-json",
+        "truncated": False,
+    }
+
+    result = _run(reviewed_actions.validate_default_printer("Printer"))
+
+    _assert_sanitized_error(result)
+    assert "structured payload malformed" in result["reason"]
+    assert "structured marker missing" not in result["reason"]
+
+
 def test_validation_returns_the_single_canonical_case_insensitive_match(
     reviewed_actions, host
 ):
@@ -775,6 +827,26 @@ def test_duplex_validation_requires_exactly_one_printer_match(
     assert result["match_count"] == len(matches)
     assert "exactly one" in result["reason"].lower()
     assert "Set-PrintConfiguration" not in _host_script(host)
+
+
+def test_duplex_validation_error_names_the_windows_mcp_lane_recovery_hint(
+    reviewed_actions, host
+):
+    host.return_value = {
+        "status": "error",
+        "reason": (
+            "error:windows-mcp-lane-unavailable — the Windows-MCP service "
+            "(http://172.17.0.1:18800) is unreachable (ReadTimeout)"
+        ),
+    }
+
+    result = _run(
+        reviewed_actions.validate_word_printer_duplex("Printer", "long-edge")
+    )
+
+    _assert_sanitized_error(result)
+    assert "windows-mcp-lane-unavailable" in result["reason"]
+    assert "schtasks /run /tn windows-mcp-server" in result["reason"]
 
 
 @pytest.mark.parametrize(

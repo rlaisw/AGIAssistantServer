@@ -1,0 +1,15 @@
+# spec 057 — a registry file in the TS writer's byte-shape (checked-in sample
+# pinned to writer.test.ts's expectations; hostname-form bridge URLs per the
+# 2026-12-02 amendment, owner decision "A"). Read by the sidecar's Python
+# resolver — this fixture proves writer↔reader agreement.
+
+[clients."10.161.92.40"]
+name = "test-1234"
+bridge_url = "http://test-1234.tvb-oa.tvb.org.hk:18800/sse"
+enabled = true
+
+# comments are preserved by the writer and tolerated by the reader
+[clients."10.161.92.41"]
+name = "second-pc"
+bridge_url = "http://second-pc.tvb-oa.tvb.org.hk:18800/sse"
+enabled = false

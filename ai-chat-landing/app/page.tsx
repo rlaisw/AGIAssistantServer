@@ -18,6 +18,7 @@ import {
   MoreHorizontal,
   FileText,
   Paperclip,
+  MonitorSmartphone,
   X,
   PanelLeft,
   Plus,
@@ -1119,6 +1120,12 @@ export default function Page() {
             <Button variant="outline" size="sm">
               <Share2 />
               Share
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Install AGI Client"
+              title="Install AGI Client App — downloads install-agi-client.cmd; double-click it and accept the UAC prompt"
+              render={<a href="/api/client-app/install-agi-client.cmd" />}
+            >
+              <MonitorSmartphone />
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger

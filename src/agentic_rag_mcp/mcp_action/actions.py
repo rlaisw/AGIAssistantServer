@@ -30,7 +30,17 @@ _UNKNOWN_CAVEAT = (
 
 
 class _ActionError(Exception):
-    """Internal failure whose details must not cross the public boundary."""
+    """Internal failure whose details must not cross the public boundary.
+
+    `reason` (when set) is a sanitized, action-safe hint the caller may relay
+    (never host text); `actionable` marks the failure class the user can fix
+    themselves — today the WindowsMCP transport being down.
+    """
+
+    def __init__(self, message: str, *, reason: str | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.actionable = reason is not None
 
 
 def _printer_name(printer: str) -> str:
@@ -261,7 +271,14 @@ def parse_marked_json(text: str) -> dict[str, Any]:
 
 
 async def _invoke(script: str, timeout: int) -> dict[str, Any]:
-    """Invoke one reviewed script and decode only its marked JSON payload."""
+    """Invoke one reviewed script and decode only its marked JSON payload.
+
+    Transport failures are classified here (bug
+    new-register-user-cannot-change-default-printer): a WindowsMCP lane
+    outage is an actionable, sanitized reason — the user can start the
+    service themselves — while every other transport detail stays
+    internal (never relayed), exactly as before.
+    """
     out = await call_tool(
         "PowerShell",
         {"command": script, "timeout": timeout},
@@ -269,6 +286,16 @@ async def _invoke(script: str, timeout: int) -> dict[str, Any]:
         audit=None,
     )
     if out.get("status") != "ok" or out.get("truncated"):
+        lane_reason = out.get("reason") if isinstance(out.get("reason"), str) else None
+        if lane_reason and "windows-mcp-lane-unavailable" in lane_reason:
+            raise _ActionError(
+                "host transport failed",
+                reason=(
+                    "error:windows-mcp-lane-unavailable — the WindowsMCP service "
+                    "on the target machine is unreachable; recover with start "
+                    "the Scheduled Task: schtasks /run /tn windows-mcp-server"
+                ),
+            )
         raise _ActionError("host transport failed")
     return parse_marked_json(out.get("text", ""))
 
@@ -306,6 +333,13 @@ def _managed_details(managed: Any) -> tuple[str, list[str]]:
 
 def _bounded(reason: str) -> str:
     return reason[:450]
+
+
+def _action_detail(action_exc: _ActionError) -> str:
+    """The sanitized detail a validation failure may relay: the actionable
+    hint when set (e.g. the WindowsMCP lane recovery), else our own fixed
+    class message — never host text, per the _ActionError contract."""
+    return action_exc.reason or str(action_exc)
 
 
 def _validation_failure(reason: str) -> dict[str, Any]:
@@ -654,6 +688,11 @@ class ReviewedActions:
                 script = _build_printer_script(printer, execute=False)
                 payload = await _invoke(script, timeout=30)
                 result = _validation_result(payload)
+            except _ActionError as action_exc:
+                result = _validation_failure(
+                    "Windows printer validation failed or returned malformed structured output. "
+                    + _action_detail(action_exc)
+                )
             except Exception:  # noqa: BLE001 - public boundary returns sanitized outcomes
                 result = _validation_failure(
                     "Windows printer validation failed or returned malformed structured output."
@@ -670,6 +709,18 @@ class ReviewedActions:
         try:
             payload = await _invoke(build_default_printer_script(printer), timeout=60)
             return _execution_result(payload)
+        except _ActionError as action_exc:
+            # sanitized actionable hint (e.g. WindowsMCP lane down) rides the
+            # failure reason; never host text
+            return _execution_failure(
+                "Windows printer execution failed or returned malformed structured output; "
+                "the mutation outcome is unknown and was not retried."
+                + (
+                    f" {action_exc.reason}"
+                    if action_exc.reason
+                    else ""
+                )
+            )
         except Exception:  # noqa: BLE001 - never relay host text or executable payloads
             return _execution_failure(
                 "Windows printer execution failed or returned malformed structured output; "
@@ -686,6 +737,11 @@ class ReviewedActions:
                 script = _build_word_duplex_script(printer, orientation, execute=False)
                 payload = await _invoke(script, timeout=30)
                 result = _duplex_validation_result(payload)
+            except _ActionError as action_exc:
+                result = _duplex_validation_failure(
+                    "Word duplex validation failed or returned malformed structured output. "
+                    + _action_detail(action_exc)
+                )
             except Exception:  # noqa: BLE001 - public boundary returns sanitized outcomes
                 result = _duplex_validation_failure(
                     "Word duplex validation failed or returned malformed structured output."
@@ -706,6 +762,15 @@ class ReviewedActions:
                 build_word_duplex_script(printer, orientation), timeout=60
             )
             return _duplex_execution_result(payload, orientation)
+        except _ActionError as action_exc:
+            # sanitized actionable hint (e.g. WindowsMCP lane down) rides the
+            # failure reason; never host text
+            return _duplex_execution_failure(
+                "Word duplex execution failed or returned malformed structured output; "
+                "the mutation outcome is unknown and was not retried."
+                + (f" {action_exc.reason}" if action_exc.reason else ""),
+                orientation,
+            )
         except Exception:  # noqa: BLE001 - never relay host text or executable payloads
             return _duplex_execution_failure(
                 "Word duplex execution failed or returned malformed structured output; "

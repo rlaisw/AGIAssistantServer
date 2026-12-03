@@ -19,7 +19,7 @@ Superseding work retires the old design, it does not deprecate it: old code path
 
 ## Quality Gates
 
-- 100% of the pytest suite green before commit (currently 1,245 unit/contract tests — count refreshed 2026-11-21 after repairing the stale ANTV/PPT count pins and restoring the research page cap; owner-present integration suites run separately)
+- 100% of the pytest suite green before commit (currently 1,643 unit/contract tests — count refreshed 2026-12-03 after spec 057 added the fleet-registration contract suite; owner-present integration suites run separately. Frontend vitest is tracked separately: 398 tests green the same day.)
 - One runnable check per non-trivial behavior; deterministic tests (mocks at trust boundaries, no network in CI paths)
 - Performance targets are measured, not assumed; success criteria are hardware-relative when measurement demands it (see SC-001 amendment, spec 002)
 
@@ -29,4 +29,4 @@ Superseding work retires the old design, it does not deprecate it: old code path
 - Amendments require documented rationale in the amending spec's Clarifications section
 - Lazy engineering is the house style: shortest working diff, deletion over addition, YAGNI — never at the expense of Principles I and IV
 
-**Version**: 1.0.2 | **Ratified**: 2026-10-08 | **Last Amended**: 2026-10-24 (Quality Gates test-count refresh only)
+**Version**: 1.0.2 | **Ratified**: 2026-10-08 | **Last Amended**: 2026-12-03 (Quality Gates test-count refresh only)

@@ -18,6 +18,7 @@ import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlparse
 
 # T026: the audit path mirrors config's default (avoid a config import cycle)
 _DEFAULT_AUDIT = Path(
@@ -203,6 +204,52 @@ def _note_registry_change(registry_path: str, audit_path: str | None = None) -> 
         _LAST_REGISTRY_FINGERPRINT[registry_path] = current
 
 
+def _bridge_hostname(bridge_url: str) -> str | None:
+    """The bridge URL's host when it is a DNS name (never an IP literal).
+
+    Amendment 2026-12-02 (owner decision "A", spec-057 planning): fleet
+    clients get their IPs from DHCP, so a machine's IP may change while its
+    registry entry still holds the old one. Only a DNS-name bridge URL can
+    participate in the hostname fallback — an IP literal cannot move, so
+    it has nothing to resolve."""
+    try:
+        parsed = urlparse(bridge_url)
+    except ValueError:
+        return None
+    host = (parsed.hostname or "").strip().lower()
+    if not host or _ORIGIN_RE.fullmatch(host):
+        return None
+    return host
+
+
+def _resolve_hostname_fallback(registry: dict[str, RemoteClient],
+                                origin: str) -> RemoteClient | None:
+    """The DHCP-mobility fallback (spec 053 amendment, 2026-12-02).
+
+    On an IP-key miss, resolve each ENABLED client's DNS-name bridge
+    hostname; a hostname that resolves to the incoming origin's address IS
+    that client (its IP moved). First match wins; disabled entries and
+    IP-literal bridge URLs never participate. Bounded: one resolver query
+    per enabled client, served by the OS resolver's own cache; a broken
+    resolver simply yields no match (the local default stands — it never
+    fabricates a remote target)."""
+    import socket
+    for client in registry.values():
+        if not client.enabled:
+            continue
+        hostname = _bridge_hostname(client.bridge_url)
+        if not hostname:
+            continue
+        try:
+            infos = socket.getaddrinfo(hostname, None)
+        except OSError:
+            continue
+        for info in infos:
+            if normalize_origin(info[4][0]) == origin:
+                return client
+    return None
+
+
 def resolve_target(registry_path: str, client_origin: str | None,
                    audit_path: str | None = None) -> TargetResolution:
     """The one routing decision per desktop tool call (FR-001/FR-002/FR-006).
@@ -211,7 +258,14 @@ def resolve_target(registry_path: str, client_origin: str | None,
     (mtime) also emits one `registry-change` audit row on the sidecar's
     hermes audit trail — no credentials, just the file's identity and size,
     so every operator edit leaves an audit footprint even when no desktop
-    attempt follows."""
+    attempt follows.
+
+    Amendment 2026-12-02 (owner decision "A"): the IP-key miss now falls
+    back to resolving each enabled client's DNS-name bridge hostname —
+    a DHCP address change no longer silently re-routes a registered
+    machine's chats to the local desktop (the bill.test incident class).
+    The local default survives only when no hostname resolves to the
+    incoming origin (FR-002 otherwise unchanged)."""
     _note_registry_change(registry_path, audit_path)
     origin = normalize_origin(client_origin)
     if not origin:
@@ -226,6 +280,10 @@ def resolve_target(registry_path: str, client_origin: str | None,
                 f"ran on any machine ({exc}); ask the operator to fix "
                 f"{registry_path}"))
     client = registry.get(origin)
+    if client is None:
+        # DHCP mobility (amendment 2026-12-02): the machine's IP may have
+        # moved since registration — its DNS-name bridge URL still finds it.
+        client = _resolve_hostname_fallback(registry, origin)
     if client is None:
         # unregistered origin (phone, NAT) — today's local default (FR-002)
         return TargetResolution(status="local")

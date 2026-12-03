@@ -1,0 +1,7 @@
+# spec 057 — the reader refuses extra fields (the registry holds no
+# credentials; anything credential-shaped is refused, never ignored).
+[clients."10.161.92.42"]
+name = "bad-entry"
+bridge_url = "http://bad-entry.tvb-oa.tvb.org.hk:18800/sse"
+enabled = true
+api_key = "super-secret"

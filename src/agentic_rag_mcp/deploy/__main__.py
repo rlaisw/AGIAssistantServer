@@ -25,7 +25,8 @@ def echo_config(dcfg: DeployConfig) -> None:
 def cmd_redeploy(dcfg: DeployConfig, dry: bool) -> int:
     report = RunReport()
     report.configure(dcfg)
-    plan = ["stage health script", "build image", "recreate container", "wait health",
+    plan = ["stage health script", "stage client installer pins (spec 054)",
+            "build image", "recreate container", "wait health",
             "ensure MCP registration", "re-sync tool cache"]
     if dry:
         print("dry-run plan (redeploy):")
@@ -34,6 +35,8 @@ def cmd_redeploy(dcfg: DeployConfig, dry: bool) -> int:
         return 0
     try:
         host_assets.stage_health_script(report)
+        if host_assets.CLIENT_INSTALLER.exists():
+            host_assets.stage_client_installer(report)
         docker_ops.build_image(dcfg.sidecar_image, report)
         docker_ops.recreate_container(dcfg.container, dcfg.sidecar_image, report)
         if not docker_ops.wait_health():

@@ -95,6 +95,118 @@ def test_unmatched_origin_keeps_the_local_default(registry_path):
         assert resolution.audit_name is None
 
 
+# ---- DHCP-mobility hostname fallback (spec 053 amendment, 2026-12-02) ----
+
+HOSTNAME_REGISTRY = f"""
+[clients."{IP}"]
+name = "raymond-office"
+bridge_url = "http://raymond-office.corp.example:18800/sse"
+enabled = true
+
+[clients."192.168.1.43"]
+name = "study-pc"
+bridge_url = "http://study-pc.corp.example:18800/sse"
+enabled = false
+"""
+
+
+@pytest.fixture()
+def hostname_registry(tmp_path):
+    path = tmp_path / "hostname-remote-clients.toml"
+    path.write_text(HOSTNAME_REGISTRY, encoding="utf-8")
+    return str(path)
+
+
+def _fake_getaddrinfo(mapping: dict):
+    """A socket.getaddrinfo stand-in: hostname -> [(family, ..., sockaddr)]."""
+    def fake(host, port, *args, **kwargs):
+        if host not in mapping:
+            raise OSError(f"no such host {host}")
+        return [(2, 1, 6, "", (addr, 0)) for addr in mapping[host]]
+    return fake
+
+
+def test_hostname_fallback_matches_a_moved_ip(monkeypatch, hostname_registry):
+    """The registered IP changed (DHCP); the DNS-name bridge URL still finds
+    the machine — the miss resolves the hostname to the NEW origin IP."""
+    import socket
+    monkeypatch.setattr(
+        socket, "getaddrinfo", _fake_getaddrinfo(
+            {"raymond-office.corp.example": ["192.168.1.99"]}))
+
+    resolution = resolve_target(hostname_registry, "192.168.1.99")
+
+    assert resolution.status == "remote"
+    assert resolution.client.name == "raymond-office"
+
+
+def test_hostname_fallback_never_overrides_a_key_match(monkeypatch, hostname_registry):
+    """The IP-key fast path stays byte-identical: an origin that already
+    matches its registered key resolves remote WITHOUT any DNS lookups."""
+    import socket
+    def explode(*args, **kwargs):
+        raise AssertionError("fast path must not resolve DNS")
+    monkeypatch.setattr(socket, "getaddrinfo", explode)
+
+    resolution = resolve_target(hostname_registry, IP)
+
+    assert resolution.status == "remote"
+    assert resolution.client.name == "raymond-office"
+
+
+def test_hostname_fallback_skips_disabled_clients(monkeypatch, hostname_registry):
+    import socket
+    monkeypatch.setattr(
+        socket, "getaddrinfo", _fake_getaddrinfo(
+            {"study-pc.corp.example": ["192.168.1.99"]}))
+
+    resolution = resolve_target(hostname_registry, "192.168.1.99")
+
+    assert resolution.status == "local"
+
+
+def test_hostname_fallback_never_resolves_ip_literal_bridges(monkeypatch, registry_path):
+    """registry_path's entries carry IP-literal bridge URLs — a miss there
+    must stay local with zero DNS attempts (an IP literal cannot move)."""
+    import socket
+    def explode(*args, **kwargs):
+        raise AssertionError("IP-literal bridges must not resolve DNS")
+    monkeypatch.setattr(socket, "getaddrinfo", explode)
+
+    assert resolve_target(registry_path, "192.168.1.99").status == "local"
+
+
+def test_hostname_fallback_stays_local_when_dns_says_elsewhere(monkeypatch, hostname_registry):
+    import socket
+    monkeypatch.setattr(
+        socket, "getaddrinfo", _fake_getaddrinfo(
+            {"raymond-office.corp.example": ["10.9.9.9"]}))
+
+    assert resolve_target(hostname_registry, "192.168.1.99").status == "local"
+
+
+def test_hostname_fallback_stays_local_when_dns_is_broken(monkeypatch, hostname_registry):
+    """A failing resolver yields NO match — never a fabricated remote."""
+    import socket
+    monkeypatch.setattr(socket, "getaddrinfo", _fake_getaddrinfo({}))
+
+    assert resolve_target(hostname_registry, "192.168.1.99").status == "local"
+
+
+def test_broken_hostname_bridge_url_never_raises(monkeypatch, tmp_path):
+    """A malformed bridge URL in the registry is filtered by the entry
+    validation, but the fallback itself is total: no exception escapes."""
+    import socket
+    monkeypatch.setattr(socket, "getaddrinfo", _fake_getaddrinfo(
+        {"raymond-office.corp.example": ["192.168.1.99"]}))
+    path = tmp_path / "odd.toml"
+    path.write_text(
+        '[clients."192.168.1.42"]\nname = "raymond-office"\n'
+        'bridge_url = "http://raymond-office.corp.example:18800/sse"\n'
+        'enabled = true\n', encoding="utf-8")
+    assert resolve_target(str(path), "192.168.1.99").status == "remote"
+
+
 @pytest.mark.parametrize("spoof", ["../../etc", "raymond-office.example", "a b"])
 def test_spoofed_or_malformed_origin_cannot_match_any_entry(registry_path, spoof):
     assert resolve_target(registry_path, spoof).status == "local"

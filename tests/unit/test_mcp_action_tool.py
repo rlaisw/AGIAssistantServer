@@ -806,6 +806,57 @@ async def test_word_validation_exception_is_sanitized_without_a_proposal(
 
 
 @pytest.mark.asyncio
+async def test_word_confirm_error_envelope_names_the_windows_mcp_lane_reason(
+    word_harness,
+):
+    """Bug new-register-user-cannot-change-default-printer: when the action
+    fails because WindowsMCP on the target is down, the audit/answer envelope
+    must carry the sanitized actionable lane hint (with its exact recovery
+    command) instead of the bare generic line — and never host text."""
+    h = word_harness
+    lane_hint = (
+        "error:windows-mcp-lane-unavailable — the WindowsMCP service "
+        "on the target machine is unreachable; recover with start "
+        "the Scheduled Task: schtasks /run /tn windows-mcp-server"
+    )
+
+    async def execute_down(*args, **kwargs):
+        return {
+            "status": "error",
+            "action_id": WORD_ACTION,
+            "changed": False,
+            "before": {"duplex": None},
+            "after": {"duplex": None},
+            "verification": "unavailable",
+            "caveats": [],
+            "reason": (
+                "Word duplex execution failed or returned malformed structured "
+                "output; the mutation outcome is unknown and was not retried. "
+                + lane_hint
+            ),
+        }
+
+    h.actions.execute_word_printer_duplex = execute_down
+    assert (await _word_draft(h))["status"] == "pending-confirmation"
+
+    out = await _word_confirm(h)
+
+    assert out["status"] == "error"
+    assert out["changed"] is False
+    # the answer envelope names the actionable lane cause + recovery command
+    assert "windows-mcp-lane-unavailable" in out.get("reason", "")
+    assert "schtasks /run /tn windows-mcp-server" in out.get("reason", "")
+    # the audit row carries the same reason
+    audit_rows = [c.kwargs for c in h.audit.write_attempt.call_args_list]
+    error_rows = [r for r in audit_rows if r.get("decision") == "error"]
+    assert error_rows, "an error audit row must exist"
+    assert any(
+        "windows-mcp-lane-unavailable" in (r.get("reason") or "") for r in error_rows
+    )
+    _assert_word_privacy(h, out)
+
+
+@pytest.mark.asyncio
 async def test_word_verified_preview_and_screenshot_return_ok(word_harness):
     h = word_harness
     h.display.outcome["blank_created"] = True

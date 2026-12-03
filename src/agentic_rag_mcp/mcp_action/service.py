@@ -1297,8 +1297,16 @@ class McpActionService:
                 outcome += f":report={report.get('status')}"
             kwargs = {"outcome": outcome}
             if decision != "executed":
+                # Bug new-register-user-cannot-change-default-printer: the
+                # envelope names the ACTIONABLE cause when the action result
+                # carries one (e.g. the WindowsMCP lane outage hint with its
+                # exact recovery command) instead of the bare generic line —
+                # the hint is sanitized at its source (actions._invoke) and
+                # carries no host text.
+                result_reason = result.get("reason")
+                suffix = f" {result_reason}" if isinstance(result_reason, str) and result_reason else ""
                 kwargs["reason"] = (
-                    f"{label}: reviewed MCP-Action request was not executed."
+                    f"{label}: reviewed MCP-Action request was not executed.{suffix}"
                 )
             timing = result.get("timing")
             self.audit.write_attempt(
